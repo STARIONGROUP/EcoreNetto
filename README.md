@@ -80,6 +80,7 @@ The package are available on Nuget at:
   - ECoreNetto: ![NuGet Version](https://img.shields.io/nuget/v/EcoreNetto)
   - ECoreNetto.Extensions: ![NuGet Version](https://img.shields.io/nuget/v/EcoreNetto.Extensions)
   - ECoreNetto.HandleBars: ![NuGet Version](https://img.shields.io/nuget/v/EcoreNetto.HandleBars)
+  - ECoreNetto.Reporting: ![NuGet Version](https://img.shields.io/nuget/v/EcoreNetto.Reporting)
   - ECoreNetto.Tools: ![NuGet Version](https://img.shields.io/nuget/v/EcoreNetto.Tools)
 
 ## Build Status
@@ -110,6 +111,22 @@ As part of our commitment to security and transparency, this project includes a 
 - **Compliance**: SBOMs help ensure compliance with licensing requirements and make it easier to audit the project's dependencies.
 
 You can find the SBOM in the NuGet package itself, which is automatically generated and embedded during the build process.
+
+Each GitHub release also has a CycloneDX SBOM of the packages it publishes (`EcoreNetto.<version>.cdx.json`) and the packages themselves, with a signed attestation binding every package to that SBOM. Verify a package downloaded from the release with the [GitHub CLI](https://cli.github.com/):
+
+```
+gh attestation verify ECoreNetto.x.y.z.nupkg --repo STARIONGROUP/EcoreNetto --predicate-type https://cyclonedx.org/bom
+```
+
+## Build Provenance
+
+A release that publishes `ECoreNetto.Tools` also has `ECoreNetto.Tools.exe`, a self-contained single-file executable for Windows, with a signed build provenance attestation that ties it to the workflow run that built it, and `THIRD-PARTY-NOTICES.txt` for the components it bundles:
+
+```
+gh attestation verify ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNetto
+```
+
+Releases are immutable, so their files cannot be changed after publication. See [SECURITY.md](SECURITY.md) for how to report a vulnerability and how to verify a release.
 
 # License
 

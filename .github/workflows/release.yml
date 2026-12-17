@@ -1,5 +1,22 @@
 name: Nuget-Release
 
+# Manual, versioned release of the EcoreNetto NuGet packages (ECoreNetto, ECoreNetto.Extensions,
+# ECoreNetto.HandleBars, ECoreNetto.Reporting and the ECoreNetto.Tools dotnet tool), the libraries
+# each with a .snupkg symbol package. The packages are versioned independently: a release publishes
+# every package whose <Version> is not on nuget.org yet, and leaves the others at the version already
+# there. The first step checks this, and that the release does not exist yet, before anything is
+# committed, tagged or published; the release commit (CITATION.cff) reaches the default branch only
+# once everything that can fail before publishing has passed.
+#
+# Packaging metadata, the SPDX SBOM inside each package (Microsoft.Sbom.Targets) and Source Link are
+# configured in Directory.Build.props. The GitHub release also carries a CycloneDX SBOM of the
+# released packages, the packages themselves and a signed attestation binding every .nupkg to that
+# SBOM; when ECoreNetto.Tools is released, also a standalone ECoreNetto.Tools.exe with its build
+# provenance attestation and THIRD-PARTY-NOTICES.txt.
+#
+# The release notes are each released package's <PackageReleaseNotes>. Run the workflow with dry_run
+# to see the check and the release notes without committing, packing or publishing anything.
+
 on:
   workflow_dispatch:
     inputs:
@@ -7,9 +24,17 @@ on:
         description: 'SemVer (e.g., 1.2.3 or 1.2.3-beta.1)'
         required: true
         type: string
+      dry_run:
+        description: 'Check the release and render its notes, then stop: no commit, no pack, no publish, no tag'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
+  id-token: write # GitHub OIDC token for NuGet trusted publishing (NuGet/login) and Sigstore signing (actions/attest)
+  attestations: write # persist the SBOM attestation of the NuGet packages and the build provenance attestation of ECoreNetto.Tools.exe
+  artifact-metadata: write # record the attestations as storage records of the attested files
 
 jobs:
   release:
@@ -18,10 +43,12 @@ jobs:
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          ref: ${{ env.DEFAULT_BRANCH }}
+          # A release is always cut from the default branch. A dry run takes the ref it was
+          # dispatched from, so a change to the release machinery can be rehearsed on its branch.
+          ref: ${{ inputs.dry_run && github.ref_name || github.event.repository.default_branch }}
 
       - name: Validate version (SemVer)
         id: semver
@@ -41,7 +68,7 @@ jobs:
           fi
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
@@ -50,8 +77,79 @@ jobs:
           DATE=$(date +'%Y-%m-%d')
           echo "DATE=$DATE" >> $GITHUB_ENV
 
+      # Everything that can be checked before the release is made: fail here rather than after a
+      # commit, a tag or a push. A package whose <Version> is not on nuget.org is released. A package
+      # whose <Version> is on nuget.org is left out, unless its project folder changed since the last
+      # release tag: then its <Version> was not raised (a forgotten bump). Runs on a dry run too, so a
+      # rehearsal reports the same problems.
+      - name: Check the release can be made
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fail=0
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${VERSION}" > /dev/null; then
+            echo "::error::Tag ${VERSION} already exists. A released version cannot be released again: release the next version."
+            fail=1
+          fi
+          if gh release view "${VERSION}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            echo "::error::A GitHub release ${VERSION} already exists, perhaps the draft of a failed run. Delete the draft, or release the next version."
+            fail=1
+          fi
+
+          last="$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' HEAD 2> /dev/null || true)"
+          echo "Last release: ${last:-none}"
+          shared_changed=false
+          if [ -n "$last" ] && ! git diff --quiet "$last" HEAD -- Directory.Build.props Directory.Build.targets Directory.Packages.props; then
+            shared_changed=true
+          fi
+
+          packages="${RUNNER_TEMP}/release-packages.tsv"
+          : > "$packages"
+
+          for csproj in $(git ls-files '*.csproj' | xargs grep -l '<PackageId>' | sort); do
+            props="$(dotnet msbuild "$csproj" -getProperty:PackageId -getProperty:Version -getProperty:IsPackable)"
+            if [ "$(jq -r '.Properties.IsPackable' <<< "$props")" = "false" ]; then
+              continue
+            fi
+            id="$(jq -r '.Properties.PackageId' <<< "$props")"
+            version="$(jq -r '.Properties.Version' <<< "$props")"
+            published="$( (curl --proto '=https' --tlsv1.2 -fsSL "https://api.nuget.org/v3-flatcontainer/${id,,}/index.json" || echo '{"versions": []}') | jq -r '.versions[]')"
+
+            if ! grep -qxF "${version,,}" <<< "$published"; then
+              printf '%s\t%s\t%s\n' "$csproj" "$id" "$version" >> "$packages"
+              echo "${id} ${version}: released"
+              if [ "$version" != "$VERSION" ]; then
+                echo "::warning file=${csproj}::${id} is released as ${version}, the release is ${VERSION}."
+              fi
+            elif [ -n "$last" ] && ! git diff --quiet "$last" HEAD -- "$(dirname "$csproj")"; then
+              echo "::error file=${csproj}::${id} changed since ${last}, but its <Version> ${version} is already on nuget.org. Raise <Version> and update <PackageReleaseNotes> in ${csproj}."
+              fail=1
+            else
+              echo "${id} ${version}: unchanged, already on nuget.org, not released"
+              if [ "$shared_changed" = true ]; then
+                echo "::warning file=${csproj}::Directory.Build.props, Directory.Build.targets or Directory.Packages.props changed since ${last}; ${id} is not released. Raise its <Version> if the change affects it."
+              fi
+            fi
+          done
+
+          if [ ! -s "$packages" ]; then
+            echo "::error::No package to release: every package's <Version> is already on nuget.org. Raise the <Version> of the packages to release."
+            fail=1
+          fi
+
+          if grep -q $'\tECoreNetto.Tools\t' "$packages"; then
+            echo "RELEASE_TOOLS=true" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TOOLS=false" >> "$GITHUB_ENV"
+          fi
+
+          exit "$fail"
+
       - name: Update CITATION.cff (version + date)
         run: |
+          set -euo pipefail
           # Top-level
           sed -i "s/^version:.*/version: \"${VERSION}\"/" CITATION.cff
           sed -i "s/^date-released:.*/date-released: \"${DATE}\"/" CITATION.cff
@@ -59,46 +157,19 @@ jobs:
           sed -i "s/^  version:.*/  version: \"${VERSION}\"/" CITATION.cff
           sed -i "s/^  date-released:.*/  date-released: \"${DATE}\"/" CITATION.cff
 
-      - name: Commit CITATION.cff to default branch
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add CITATION.cff
-
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: release ${VERSION} (update CITATION.cff)"
-            git push origin HEAD:${DEFAULT_BRANCH}
-          else
-            echo "No changes to CITATION.cff."
-          fi
-
       - name: Install xmlstarlet (for parsing csproj)
         run: |
           sudo apt-get update
           sudo apt-get install -y xmlstarlet
 
+      # The <PackageReleaseNotes> of the released packages only
       - name: Build RELEASE_NOTES.md from PackageReleaseNotes
         run: |
           set -euo pipefail
           echo "The following items have been fixed in this release:" > RELEASE_NOTES.md
           echo "" >> RELEASE_NOTES.md
 
-          mapfile -t CSPROJS < <(git ls-files '*.csproj' | sort)
-
-          for csproj in "${CSPROJS[@]}"; do
-            # PackageId (fallback to file name)
-            pkg_id="$(xmlstarlet sel -t -v '(//Project/PropertyGroup/PackageId)[1]' "$csproj" 2>/dev/null || true)"
-            if [ -z "$pkg_id" ]; then
-              pkg_id="$(basename "$csproj" .csproj)"
-            fi
-
-            # Version (fallback to the workflow input)
-            pkg_version="$(xmlstarlet sel -t -v '(//Project/PropertyGroup/Version)[1]' "$csproj" 2>/dev/null || true)"
-            if [ -z "$pkg_version" ]; then
-              pkg_version="${VERSION}"
-            fi
-
+          while IFS=$'\t' read -r csproj pkg_id pkg_version; do
             # Multiline PackageReleaseNotes
             notes="$(xmlstarlet sel -t -v '(//Project/PropertyGroup/PackageReleaseNotes)[1]' "$csproj" 2>/dev/null || true)"
             notes="$(printf "%s" "$notes" | sed -e 's/\r$//')"
@@ -113,50 +184,227 @@ jobs:
                 fi
               done <<< "$notes"
               echo "" >> RELEASE_NOTES.md
+            else
+              echo "::warning file=${csproj}::${pkg_id} has no <PackageReleaseNotes>."
             fi
-          done
+          done < "${RUNNER_TEMP}/release-packages.tsv"
 
           echo "----- RELEASE_NOTES.md -----"
           cat RELEASE_NOTES.md
 
-      - name: Pack
-        run: dotnet pack -c Release -o ReleaseBuilds EcoreNetto.sln
+      - name: Upload the rendered release (dry run)
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-${{ github.event.inputs.version }}-dry-run
+          path: |
+            RELEASE_NOTES.md
+            CITATION.cff
 
-      - name: Push to NuGet
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        run: dotnet nuget push ReleaseBuilds/*.nupkg -k "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json --skip-duplicate
-
-      - name: Publish ECoreNetto.Tools (win-x64 single-file, self-contained)
+      - name: Stop here on a dry run
+        if: ${{ inputs.dry_run }}
         run: |
-          dotnet publish -c Release ECoreNetto.Tools/ECoreNetto.Tools.csproj -r win-x64 --self-contained true -p:PublishSingleFile=true -o ReleaseBuilds
+          echo "Dry run: nothing was committed, packed, published or tagged." >> "$GITHUB_STEP_SUMMARY"
+          echo "The rendered release notes are attached as an artifact." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Append binary SHA256 to release notes
+      # The release commit is made here but pushed only once everything that can fail has passed,
+      # so a failed run leaves nothing on the default branch. Packing after the commit makes Source
+      # Link point at the release commit.
+      - name: Commit the release metadata
+        if: ${{ !inputs.dry_run }}
         run: |
           set -euo pipefail
-          BIN="ReleaseBuilds/ECoreNetto.Tools.exe"
-          if [ -f "$BIN" ]; then
-            HASH=$(sha256sum "$BIN" | awk '{print $1}')
-            echo "" >> RELEASE_NOTES.md
-            echo "\`ECoreNetto.Tools.exe\` - SHA256: $HASH" >> RELEASE_NOTES.md
-            echo "Computed SHA256: $HASH"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add CITATION.cff
+
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: release ${VERSION} (update CITATION.cff)"
           else
-            echo "Binary $BIN not found." >&2
-            exit 1
+            echo "No changes to CITATION.cff."
           fi
 
-      - name: Create annotated tag at this commit
+      # Only the packages this release publishes, as listed by the check above
+      - name: Pack
+        if: ${{ !inputs.dry_run }}
         run: |
+          set -euo pipefail
+          while IFS=$'\t' read -r csproj id version; do
+            dotnet pack "$csproj" -c Release -o ReleaseBuilds /p:ContinuousIntegrationBuild=true
+          done < "${RUNNER_TEMP}/release-packages.tsv"
+          ls ReleaseBuilds
+
+      # A CycloneDX SBOM of the packages this release publishes: a solution filter lists their
+      # projects, so the test projects and the unchanged packages are left out.
+      - name: Generate SBOM
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          dotnet tool install --global CycloneDX --version 6.3.2
+          cut -f1 "${RUNNER_TEMP}/release-packages.tsv" \
+            | jq -R . | jq -s '{solution: {path: "EcoreNetto.sln", projects: .}}' > EcoreNetto.packages.slnf
+          jq -r '.solution.projects[]' EcoreNetto.packages.slnf
+          dotnet-CycloneDX EcoreNetto.packages.slnf \
+            --output ReleaseBuilds \
+            --filename "EcoreNetto.${VERSION}.cdx.json" \
+            --output-format Json \
+            --set-name EcoreNetto \
+            --set-version "$VERSION" \
+            --set-type Library \
+            --disable-package-restore
+          jq -r --arg file "EcoreNetto.${VERSION}.cdx.json" '"\($file): \(.components | length) components"' "ReleaseBuilds/EcoreNetto.${VERSION}.cdx.json"
+
+      # A signed attestation binding every .nupkg of the release to the SBOM. Verify a package with
+      #   gh attestation verify <package>.nupkg --repo STARIONGROUP/EcoreNetto --predicate-type https://cyclonedx.org/bom
+      - name: Attest SBOM of the packages
+        if: ${{ !inputs.dry_run }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ReleaseBuilds/*.nupkg
+          sbom-path: ReleaseBuilds/EcoreNetto.${{ env.VERSION }}.cdx.json
+
+      # Keep the publish command in sync with the validate-tool job in CodeQuality.yml
+      - name: Publish ECoreNetto.Tools (win-x64 single-file, self-contained)
+        if: ${{ !inputs.dry_run && env.RELEASE_TOOLS == 'true' }}
+        run: |
+          dotnet publish -c Release ECoreNetto.Tools/ECoreNetto.Tools.csproj \
+            -r win-x64 --self-contained true -p:PublishSingleFile=true \
+            -o standalone
+
+      # Signed SLSA build provenance for the exe attached to the GitHub release. Verify with:
+      #   gh attestation verify ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNetto
+      - name: Attest build provenance of ECoreNetto.Tools.exe
+        if: ${{ !inputs.dry_run && env.RELEASE_TOOLS == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: standalone/ECoreNetto.Tools.exe
+
+      - name: Generate THIRD-PARTY-NOTICES.txt for the bundled exe
+        if: ${{ !inputs.dry_run && env.RELEASE_TOOLS == 'true' }}
+        run: |
+          set -euo pipefail
+
+          # The self-contained, single-file ECoreNetto.Tools.exe bundles every transitive
+          # dependency's bytes, so their attribution and license notices are redistributed
+          # alongside it. Generate them from the ECoreNetto.Tools transitive dependency closure.
+          dotnet tool install --global nuget-license
+          export PATH="$PATH:$HOME/.dotnet/tools"
+
+          nuget-license \
+            --input ECoreNetto.Tools/ECoreNetto.Tools.csproj \
+            --include-transitive \
+            --output Markdown \
+            --file-output standalone/THIRD-PARTY-NOTICES.txt
+
+          # The exe is published --self-contained, so it also bundles the .NET runtime
+          # (Microsoft.NETCore.App), which the PackageReference-based listing above does not
+          # enumerate. Credit it explicitly.
+          printf '%s\n' \
+            '' \
+            '--------------------------------------------------------------------------------' \
+            '' \
+            '.NET Runtime' \
+            'Copyright (c) .NET Foundation and Contributors' \
+            'https://github.com/dotnet/runtime' \
+            'Licensed under the MIT License.' \
+            '' \
+            'The self-contained distribution bundles the .NET runtime and its libraries' \
+            '(Microsoft.NETCore.App). See https://github.com/dotnet/runtime/blob/main/LICENSE.TXT' \
+            'for the full MIT License text.' \
+            >> standalone/THIRD-PARTY-NOTICES.txt
+
+          echo "----- THIRD-PARTY-NOTICES.txt (head) -----"
+          head -n 40 standalone/THIRD-PARTY-NOTICES.txt
+
+      - name: Append the verification instructions to the release notes
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          {
+            if [ "${RELEASE_TOOLS}" = "true" ]; then
+              echo ""
+              echo "\`ECoreNetto.Tools.exe\` - SHA256: $(sha256sum standalone/ECoreNetto.Tools.exe | awk '{print $1}')"
+              echo ""
+              echo "Verify the build provenance of \`ECoreNetto.Tools.exe\` with the GitHub CLI: \`gh attestation verify ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNetto\`"
+            fi
+            echo ""
+            echo "Verify a NuGet package attached to this release against the SBOM \`EcoreNetto.${VERSION}.cdx.json\`: \`gh attestation verify <package>.nupkg --repo STARIONGROUP/EcoreNetto --predicate-type https://cyclonedx.org/bom\`"
+          } >> RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+
+      # Trusted publishing: nuget.org trusts this workflow file in this repository through a policy
+      # set up on nuget.org, and trades the job's OIDC token for an API key that is valid for one
+      # hour. NUGET_USER is the nuget.org profile name (not the e-mail address) of the policy owner.
+      - name: Log in to NuGet (trusted publishing)
+        if: ${{ !inputs.dry_run }}
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # Everything that can fail before publishing has passed: the release commit goes to the
+      # default branch. This fails, before anything is published, when the branch moved on since
+      # the run started; run the release again.
+      - name: Push the release commit to the default branch
+        if: ${{ !inputs.dry_run }}
+        run: git push origin "HEAD:${DEFAULT_BRANCH}"
+
+      # Each package by name, tried up to three times so that a dropped connection or a short
+      # nuget.org outage does not end the run halfway. --skip-duplicate only makes a retry safe: the
+      # check above proved that none of these versions was on nuget.org when the run started, so a
+      # conflict here means an earlier attempt of this step was accepted. A forgotten <Version> bump
+      # is caught by the check, not here. dotnet nuget push sends the .snupkg next to each .nupkg to
+      # the symbol server.
+      - name: Push to NuGet
+        if: ${{ !inputs.dry_run }}
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          while IFS=$'\t' read -r csproj id version; do
+            for attempt in 1 2 3; do
+              if dotnet nuget push "ReleaseBuilds/${id}.${version}.nupkg" -k "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json --skip-duplicate; then
+                break
+              fi
+              if [ "$attempt" = 3 ]; then
+                echo "::error::Pushing ${id} ${version} failed three times."
+                exit 1
+              fi
+              echo "::warning::Pushing ${id} ${version} failed (attempt ${attempt} of 3), trying again in 30 seconds."
+              sleep 30
+            done
+          done < "${RUNNER_TEMP}/release-packages.tsv"
+
+      - name: Create annotated tag at this commit
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
           git tag -a "${VERSION}" -m "Release ${VERSION}"
           git push origin "refs/tags/${VERSION}"
 
-      - name: Create draft GitHub release (attach EXE)
-        uses: softprops/action-gh-release@v2.5.0
+      - name: Create draft GitHub release
+        if: ${{ !inputs.dry_run }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          draft: true
-          prerelease: ${{ env.PRERELEASE }}
-          name: "ECoreNetto ${{ env.VERSION }}"
-          tag_name: ${{ env.VERSION }}
-          body_path: RELEASE_NOTES.md
+        run: |
+          set -euo pipefail
+          FLAGS=(--draft --title "ECoreNetto ${VERSION}" --notes-file RELEASE_NOTES.md --target "${DEFAULT_BRANCH}")
+          if [ "${PRERELEASE}" = "true" ]; then
+            FLAGS+=(--prerelease)
+          fi
+          gh release create "${VERSION}" "${FLAGS[@]}"
+
+      # Everything is attached while the release is a draft: releases are immutable, so nothing can be
+      # added once it is published
+      - name: Attach the NuGet packages, the SBOM and ECoreNetto.Tools.exe to the release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(ReleaseBuilds/*.nupkg ReleaseBuilds/*.snupkg "ReleaseBuilds/EcoreNetto.${VERSION}.cdx.json")
+          if [ "${RELEASE_TOOLS}" = "true" ]; then
+            files+=(standalone/ECoreNetto.Tools.exe standalone/THIRD-PARTY-NOTICES.txt)
+          fi
+          gh release upload "${VERSION}" "${files[@]}"

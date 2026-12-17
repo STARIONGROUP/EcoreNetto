@@ -23,6 +23,14 @@
         <ProjectReference Include="..\ECoreNetto.Extensions\ECoreNetto.Extensions.csproj" />
     </ItemGroup>
 
+    <!-- Deliberate security override, NOT a normal dependency: forces the transitively-referenced
+         System.Private.Uri up to a patched version (see the version pin and rationale in
+         Directory.Packages.props). Remove this ItemGroup only once no transitive dependency pulls in
+         a vulnerable System.Private.Uri version. -->
+    <ItemGroup Label="override transitive vulnerable dependency">
+        <PackageReference Include="System.Private.Uri" />
+    </ItemGroup>
+
     <ItemGroup>
         <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
     </ItemGroup>

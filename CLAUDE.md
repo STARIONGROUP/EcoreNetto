@@ -67,6 +67,19 @@ Logging throughout uses optional injected `ILoggerFactory`, falling back to `Nul
 - **ECoreNetto.Extensions** holds the query/convenience extension methods over the model (e.g. `EPackage.QueryPackages()` walks subpackages recursively) used by generators and templates.
 - **ECoreNetto.HandleBars** holds the reusable Handlebars helpers (string, structural-feature, generalization, documentation, boolean).
 
+## Vulnerable packages (NuGetAudit)
+
+`Directory.Build.props` makes `dotnet restore` fail on high (NU1903) and critical (NU1904) vulnerabilities in any package, transitive included, locally and in CI. Fix one by updating the package, or by overriding the vulnerable transitive package: its version in `Directory.Packages.props` and a `PackageReference` in the project that brings it in. See `SECURITY.md`.
+
+## Releasing
+
+The packages are versioned independently, each by `<Version>` in its csproj. The manually run Nuget-Release workflow (`.github/workflows/release.yml`), given the release version, publishes every package whose `<Version>` is not on nuget.org yet, with the `<PackageReleaseNotes>` of those packages as the release notes:
+
+- When a change to a package is meant to be released, raise its `<Version>` and add the change to its `<PackageReleaseNotes>` in the same pull request.
+- The first step of the workflow fails, before anything is committed, tagged or published, when the tag or GitHub release exists, when a package's project folder changed since the last release tag while its `<Version>` is already on nuget.org (a forgotten bump), or when no package is to be released. Run the workflow with `dry_run` to see the check and the release notes.
+- Each release pushes with nuget.org trusted publishing (the `NUGET_USER` secret), attaches a CycloneDX SBOM of the released packages with a signed attestation per package, and, when `ECoreNetto.Tools` is released, `ECoreNetto.Tools.exe` with its build provenance attestation.
+- The release commit (`CITATION.cff`) reaches `development` only after packing and attesting passed. Releases are immutable once published: everything is attached to the draft.
+
 ## Test data
 
 Sample models live in `TestData/` (`ecore.ecore`, `recipe.ecore`, `wizardEcore.ecore`) and are linked into test projects' output under `Data/` via `<None>` items with `CopyToOutputDirectory`. Test framework is **NUnit 4** with **Moq**; coverage via coverlet. `InternalsVisibleTo` exposes internals (e.g. `ECoreParser`) to each project's `.Tests` assembly.
