@@ -9,17 +9,12 @@
         <PackAsTool>true</PackAsTool>
         <PackageId>ECoreNetto.Tools</PackageId>
         <ToolCommandName>ecoretools</ToolCommandName>
-        <Version>9.0.0</Version>
+        <Version>9.0.1</Version>
         <ImplicitUsings>disable</ImplicitUsings>
         <ApplicationIcon>icon.ico</ApplicationIcon>
         <PackageTags>Ecore HandleBars Reporting modeltopia</PackageTags>
         <PackageReleaseNotes>
-            [Update] enable nullable reference types solution-wide; resolve all nullable warnings; fixes #49
-            [Fix] correct copy-paste XML-doc errors in report commands/generators; rename generatedHtml; fixes #43
-            [Make] ReportHandler properly async and testable; fixes #41
-            [Fix] make VersionChecker URL/timeout configurable, improve logging, and parse tags safely; fixes #33
-            [Feature] Bring the HTML report generator to parity with uml4net; fixes #112
-            [Feature] Generate a single combined report across multiple .ecore files; #113
+            [Update] depends on ECoreNetto.Reporting 9.0.1; ECoreNetto.Tools.exe with build provenance attestation; #114
         </PackageReleaseNotes>
     </PropertyGroup>
 

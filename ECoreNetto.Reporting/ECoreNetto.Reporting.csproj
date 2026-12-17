@@ -4,17 +4,13 @@
         <TargetFramework>netstandard2.0</TargetFramework>
         <LangVersion>10.0</LangVersion>
         <Title>ECoreNetto.Reporting</Title>
-        <Version>9.0.0</Version>
+        <Version>9.0.1</Version>
         <Description>Ecore Reporting use in combination with the ECoreNetto library generate reports</Description>
         <PackageId>ECoreNetto.Reporting</PackageId>
         <AssemblyTitle>EcoreNetto.Reporting</AssemblyTitle>
         <PackageTags>Ecore HandleBars Reporting modeltopia</PackageTags>
         <PackageReleaseNotes>
-            [Update] enable nullable reference types solution-wide; resolve all nullable warnings; fixes #49
-            [Fix] write Excel info-sheet ns-uri to its own row so ns-prefix is not overwritten; fixes #30
-            [Feature] Consolidate duplicated ResourceLoader into shared Reporting implementation; fixes #44
-            [Fix] Resolve cross-file .ecore references when file name differs from package name; fixes #79
-            [Feature] Bring the HTML report generator to parity with uml4net; fixes #112
+            [Update] depends on ECoreNetto.HandleBars 9.0.1 (System.Private.Uri 4.3.2); #114
         </PackageReleaseNotes>
     </PropertyGroup>
 
