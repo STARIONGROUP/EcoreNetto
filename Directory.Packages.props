@@ -32,5 +32,13 @@
     <PackageVersion Include="Svg" Version="3.4.7" />
     <PackageVersion Include="System.CommandLine" Version="2.0.9" />
     <PackageVersion Include="System.IO.Packaging" Version="10.0.9" />
+    <!-- Deliberate security override, NOT a normal dependency: forces the transitively-referenced
+         System.Private.Uri up to 4.3.2, which patches CVE-2019-0657 (domain spoofing) and CVE-2019-0981
+         (denial of service). Handlebars.Net.Helpers brings in the 4.3.0 runtime packages that depend on
+         it; they are only restored for a runtime identifier, so the RID-specific publish of
+         ECoreNetto.Tools.exe fails on it (NuGetAudit). This is a legacy out-of-band package and 4.3.2 is
+         effectively terminal, so do NOT "update" it when the reference check flags it as outdated. The
+         reference itself lives in ECoreNetto.HandleBars.csproj. -->
+    <PackageVersion Include="System.Private.Uri" Version="4.3.2" />
   </ItemGroup>
 </Project>
