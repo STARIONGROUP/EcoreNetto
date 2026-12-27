@@ -10,7 +10,11 @@
 namespace ECoreNetto.Extensions
 {
     using System;
+    using System.IO;
+    using System.Linq;
     using System.Text.RegularExpressions;
+
+    using ECoreNetto.Resource;
 
     /// <summary>
     /// Extension methods that produce stable, collision-free HTML anchors for <see cref="EObject"/>s.
@@ -28,6 +32,11 @@ namespace ECoreNetto.Extensions
         /// from its (unique) <see cref="EObject.Identifier"/> by replacing every run of characters that are
         /// not valid in an HTML fragment with a single dash.
         /// </summary>
+        /// <remarks>
+        /// An <see cref="EObject.Identifier"/> has the name of the file, but not its folder. When a <see cref="ResourceSet"/> contains
+        /// several files with the same name, the anchors of the second and following files end with an underscore and a number, such
+        /// as <c>recipe-ecore-Recipe_2</c>. An underscore does not occur in the other anchors.
+        /// </remarks>
         /// <param name="eObject">
         /// The <see cref="EObject"/> for which the anchor is computed.
         /// </param>
@@ -49,13 +58,42 @@ namespace ECoreNetto.Extensions
             // containing class or a feature type defined in another .ecore) may be an unattached proxy with
             // no EContainer. Computing its Identifier would dereference a null EPackage, so fall back to the
             // simple name for such detached classifiers.
-            var identifier = eObject is EClassifier { EContainer: null } detachedClassifier
-                ? detachedClassifier.Name ?? string.Empty
+            var isDetachedClassifier = eObject is EClassifier { EContainer: null };
+
+            var identifier = isDetachedClassifier
+                ? ((EClassifier)eObject).Name ?? string.Empty
                 : eObject.Identifier ?? string.Empty;
 
             var sanitized = NonAnchorCharacters.Replace(identifier, "-").Trim('-');
 
-            return string.IsNullOrEmpty(sanitized) ? "anchor" : sanitized;
+            var anchor = string.IsNullOrEmpty(sanitized) ? "anchor" : sanitized;
+            var fileNumber = isDetachedClassifier ? 1 : QueryFileNumber(eObject.EResource);
+
+            return fileNumber == 1 ? anchor : $"{anchor}_{fileNumber}";
+        }
+
+        /// <summary>
+        /// Queries the position of a <see cref="Resource"/> among the resources of its <see cref="ResourceSet"/> that have the same
+        /// file name.
+        /// </summary>
+        /// <param name="resource">
+        /// The <see cref="Resource"/>
+        /// </param>
+        /// <returns>
+        /// The position, that is 1 for the first file with this name
+        /// </returns>
+        private static int QueryFileNumber(Resource? resource)
+        {
+            if (resource?.URI == null || resource.ResourceSet == null)
+            {
+                return 1;
+            }
+
+            var fileName = Path.GetFileName(resource.URI.LocalPath);
+
+            return 1 + resource.ResourceSet.Resources
+                .TakeWhile(x => x != resource)
+                .Count(x => x.URI != null && Path.GetFileName(x.URI.LocalPath) == fileName);
         }
     }
 }

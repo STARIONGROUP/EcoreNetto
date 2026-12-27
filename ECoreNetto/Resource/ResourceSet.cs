@@ -93,7 +93,7 @@ namespace ECoreNetto.Resource
                 throw new ArgumentNullException(nameof(uri));
             }
 
-            var existing = this.Resources.FirstOrDefault(resource => resource.URI != null && resource.URI.AbsoluteUri == uri.AbsoluteUri);
+            var existing = this.FindResource(uri);
             if (existing != null)
             {
                 this.logger.LogInformation("Returning the existing resource for uri: {0}", uri);
@@ -111,6 +111,27 @@ namespace ECoreNetto.Resource
             this.Resources.Add(resource);
             resource.ResourceSet = this;
             return resource;
+        }
+
+        /// <summary>
+        /// Finds the resource that is registered for a URI
+        /// </summary>
+        /// <param name="uri">
+        /// the <see cref="Uri"/> of the resource to find.
+        /// </param>
+        /// <returns>
+        /// the resource, or null when there is none for the <paramref name="uri"/>.
+        /// </returns>
+        /// <remarks>
+        /// The comparison of <see cref="Uri"/> ignores the case of Windows file paths, so that a file is not registered twice. The
+        /// absolute forms are compared, because a <see cref="Uri"/> that is created from a file path is escaped differently.
+        /// </remarks>
+        internal Resource? FindResource(Uri uri)
+        {
+            return this.Resources.FirstOrDefault(resource =>
+                resource.URI != null
+                && string.Equals(resource.URI.AbsoluteUri, uri.AbsoluteUri, StringComparison.OrdinalIgnoreCase)
+                && new Uri(resource.URI.AbsoluteUri) == new Uri(uri.AbsoluteUri));
         }
 
         /// <summary>
@@ -162,17 +183,15 @@ namespace ECoreNetto.Resource
                 throw new ArgumentNullException(nameof(uri));
             }
 
-            foreach (var resource in this.Resources)
+            var existing = this.FindResource(uri);
+            if (existing != null)
             {
-                if (resource.URI.AbsoluteUri == uri.AbsoluteUri)
+                if (loadOnDemand && existing.IsLoadRequired && File.Exists(uri.LocalPath))
                 {
-                    if (loadOnDemand && resource.IsLoadRequired && File.Exists(uri.LocalPath))
-                    {
-                        resource.Load(null);
-                    }
-
-                    return resource;
+                    existing.Load(null);
                 }
+
+                return existing;
             }
 
             if (loadOnDemand)
