@@ -113,11 +113,11 @@ Then open `CoverageReport/index.html` in a browser.
 
 ### .NET Tools
 
-The .NET tools that the workflows and these instructions use are listed with a fixed version in `.config/dotnet-tools.json`. Install them with `dotnet tool restore`. Dependabot does not open pull requests for them; to update one, run `dotnet tool update <package id>` and commit the changed file.
+The .NET tools that the workflows and these instructions use are listed with a fixed version in `.config/dotnet-tools.json`. Install them with `dotnet tool restore`. To update one by hand, run `dotnet tool update <package id>` and commit the changed file.
 
 ### Code-Quality Gate
 
-Every push and pull request triggers the `.github/workflows/CodeQuality.yml` workflow, which:
+Every pull request, and every push to `development` or `master`, triggers the `.github/workflows/CodeQuality.yml` workflow. A branch without a pull request is not checked; open a draft pull request to have it checked. The workflow:
 
 - builds and runs the full test suite on both Linux and Windows;
 - runs **SonarCloud** analysis (project `STARIONGROUP_EcoreNetto`, organisation `stariongroup`) — see the [SonarCloud dashboard](https://sonarcloud.io/project/overview?id=STARIONGROUP_EcoreNetto) and the badges in the [README](../README.md); and

@@ -1,10 +1,15 @@
 name: "nuget package reference check"
 
+# The result depends on nuget.org and not on a commit, so the check does not run on a push or a pull request.
+# Outdated and deprecated packages are only listed in the log; Dependabot opens the pull requests that update packages.
+# The run fails on a vulnerable package.
 on:
-  push:
-  pull_request:
   schedule:
-    - cron: '0 8 * * *'
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -12,108 +17,28 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        fetch-depth: 2
 
     - name: Setup .NET Environment
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: 10.0.x
 
+    # fails on a high or critical vulnerability (NuGetAudit, see Directory.Build.props)
     - name: Install dependencies
       run: dotnet restore EcoreNetto.slnx
 
-    - name: Build
-      run: dotnet build EcoreNetto.slnx --no-restore /p:ContinuousIntegrationBuild=true
-      
-    - name: Check for outdated packages
-      id: outdated
-      run: |
-        set -e
-        dotnet list EcoreNetto.slnx package --outdated --include-transitive > outdated.log
-        if [ -s outdated.log ]; then
-          echo "Outdated packages found"
-          echo "outdated=true" >> $GITHUB_OUTPUT
-        else
-          echo "No outdated packages found"
-          echo "outdated=false" >> $GITHUB_OUTPUT
-        fi
+    - name: List outdated packages
+      run: dotnet list EcoreNetto.slnx package --outdated --include-transitive
 
-    - name: Check for deprecated packages
-      id: deprecated
+    - name: List deprecated packages
+      run: dotnet list EcoreNetto.slnx package --deprecated --include-transitive
+
+    - name: Fail on vulnerable packages
       run: |
-        set -e
-        dotnet list EcoreNetto.slnx package --deprecated --include-transitive > deprecated.log
-        if [ -s deprecated.log ]; then
-          echo "Deprecated packages found"
-          echo "deprecated=true" >> $GITHUB_OUTPUT
-        else
-          echo "No deprecated packages found"
-          echo "deprecated=false" >> $GITHUB_OUTPUT
-        fi
-        
-    - name: Check for vulnerable packages
-      id: vulnerable
-      run: |
-        set -e
         dotnet list EcoreNetto.slnx package --vulnerable --include-transitive > vulnerabilities.log
-        if grep -q -i "\bcritical\b\|\bhigh\b\|\bmoderate\b\|\blow\b" vulnerabilities.log; then
-          echo "Security Vulnerabilities found"
-          echo "vulnerable=true" >> $GITHUB_OUTPUT
-        else
-          echo "No Security Vulnerabilities found"
-          echo "vulnerable=false" >> $GITHUB_OUTPUT
-        fi        
-        
-    - name: Create GitHub Issue if issues found
-      if: steps.outdated.outputs.outdated == 'true' || steps.deprecated.outputs.deprecated == 'true' || steps.vulnerable.outputs.vulnerable == 'true'
-      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-      with:
-        github-token: ${{ secrets.GITHUB_TOKEN }}
-        script: |
-          const fs = require('fs');
-
-          let issueBody = `### NuGet Package Issues Detected in [EcoreNetto](${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY})\n\n`;
-
-          if ('${{ steps.outdated.outputs.outdated }}' === 'true') {
-            const outdatedLog = fs.readFileSync('outdated.log', 'utf8');
-            issueBody += `#### Outdated Packages\n\`\`\`\n${outdatedLog}\n\`\`\`\n\n`;
-          }
-
-          if ('${{ steps.deprecated.outputs.deprecated }}' === 'true') {
-            const deprecatedLog = fs.readFileSync('deprecated.log', 'utf8');
-            issueBody += `#### Deprecated Packages\n\`\`\`\n${deprecatedLog}\n\`\`\`\n\n`;
-          }
-
-          if ('${{ steps.vulnerable.outputs.vulnerable }}' === 'true') {
-            const vulnerabilitiesLog = fs.readFileSync('vulnerabilities.log', 'utf8');
-            issueBody += `#### Vulnerable Packages\n\`\`\`\n${vulnerabilitiesLog}\n\`\`\`\n\n`;
-          }
-
-          issueBody += '**Action Required:** Please review and update the affected packages.';
-
-          const issueTitle = 'NuGet Package Issues Detected';
-          const { data: issues } = await github.rest.issues.listForRepo({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            state: 'open',
-          });
-
-          const existingIssue = issues.find(issue => issue.title === issueTitle);
-
-          if (existingIssue) {
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: existingIssue.number,
-              body: `New check results:\n${issueBody}`,
-            });
-          } else {
-            await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: issueTitle,
-              body: issueBody,
-              labels: ['dependencies', 'maintenance'],
-            });
-          }
+        cat vulnerabilities.log
+        # each vulnerable package is on a line that starts with '>'
+        if grep -qE '^ *>' vulnerabilities.log; then
+          echo "::error::Vulnerable packages found, see the log of this step"
+          exit 1
+        fi

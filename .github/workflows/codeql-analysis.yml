@@ -2,13 +2,15 @@ name: "CodeQL Analysis"
 
 on:
   push:
-    branches:
-      - '**'
-    tags-ignore:
-      - '*'
+    branches: [development, master]
   pull_request:
   schedule:
     - cron: '42 2 * * 3'
+
+# A new push to a pull request cancels the older run of that pull request. Other runs are not cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   analyze:
