@@ -8,6 +8,10 @@ The packages are versioned independently, so the changes are grouped by package.
 
 ### ECoreNetto
 
+- [Add] `ResourceSet.UriMap` maps an address, or the start of an address such as `platform:/plugin/org.example/`, to a file or folder. A relative path between plug-ins is also resolved when their folders are in different places; fixes #118
+- [Add] resolve the built-in Ecore types with the address `platform:/plugin/org.eclipse.emf.ecore/model/Ecore.ecore`, without a mapping. In a mapped folder, also with the relative path between plug-ins; #118
+- [Update] record an error that names the address when a reference has an address without a mapping, also in an annotation; #118
+- [Update] the message of the `InvalidOperationException` for a reference that can't be resolved also has the cause, such as the path of a file that does not exist; #118
 - [Fix] resolve a reference to a type parameter of an operation; fixes #119
 - [Fix] resolve references to names with escaped characters, such as `#//EClass%202`; fixes #119
 - [Fix] ignore extra spaces, an empty value, and the type in front of a reference such as `ecore:EDataType`, in every attribute with references; fixes #119
@@ -35,11 +39,13 @@ The packages are versioned independently, so the changes are grouped by package.
 
 ### ECoreNetto.Reporting
 
+- [Add] `UriMap` on the report generators maps addresses such as `platform:/plugin/org.example/` to files or folders. **Breaking** for code that implements `IReportGenerator`, `IHtmlReportGenerator`, `IMarkdownReportGenerator`, `IXlReportGenerator` or `IModelInspector` itself: these interfaces have the new member `UriMap`; #118
 - [Update] visit the sub packages iteratively in `ModelInspector`. The result is unchanged; #122
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
 
 ### ECoreNetto.Tools
 
+- [Add] option `--uri-map` (`-m`) maps an address such as `platform:/plugin/org.example/` to a file or folder; #118
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
 
 ## [9.0.1] - 2026-12-17

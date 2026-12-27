@@ -82,6 +82,16 @@ namespace ECoreNetto.Tools.Commands
 
             includeReferencedModelsOption.Aliases.Add("-r");
             this.Add(includeReferencedModelsOption);
+
+            var uriMapOption = new Option<string[]>(name: "--uri-map")
+            {
+                Description = "Maps an address, or the start of an address, to a file or folder, for example platform:/plugin/org.example/=C:\\metamodels\\example. Can be used more than once",
+                DefaultValueFactory = parseResult => [],
+                Required = false
+            };
+
+            uriMapOption.Aliases.Add("-m");
+            this.Add(uriMapOption);
         }
     }
 }
