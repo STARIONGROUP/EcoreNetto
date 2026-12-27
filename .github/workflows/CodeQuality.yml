@@ -106,7 +106,7 @@ jobs:
 
       - name: Publish test report
         if: always()
-        uses: dorny/test-reporter@d3cb5605561a46347256b466ef836b85076ad522 # v2.5.0
+        uses: dorny/test-reporter@b082adf0eced0765477756c2a610396589b8c637 # v2.5.0
         with:
           name: Tests (${{ matrix.os }})
           path: TestResults/**/*.trx
