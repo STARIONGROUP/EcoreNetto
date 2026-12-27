@@ -53,6 +53,8 @@ namespace ECoreNetto.Resource
             this.logger = this.loggerFactory == null ? NullLogger<ResourceSet>.Instance : this.loggerFactory.CreateLogger<ResourceSet>();
 
             this.Resources = new List<Resource>();
+            this.UriMap = new Dictionary<Uri, Uri>();
+            this.UriConverter = new UriConverter(this.UriMap);
         }
 
         /// <summary>
@@ -65,6 +67,23 @@ namespace ECoreNetto.Resource
         /// the resources.
         /// </returns>
         public List<Resource> Resources { get; private set; }
+
+        /// <summary>
+        /// Gets the map from an address, or the start of an address, to the file or folder where it can be found.
+        /// </summary>
+        /// <remarks>
+        /// With the key <c>platform:/plugin/org.example/</c> and the value <c>file:///C:/metamodels/example/</c>, a reference to
+        /// <c>platform:/plugin/org.example/model/base.ecore</c> is resolved in <c>C:/metamodels/example/model/base.ecore</c>. The slash at
+        /// the end is optional. When several keys match, the longest one is used. The keys and values have to be absolute, and the values
+        /// have to be files or folders. The built-in Ecore types do not need a mapping. A change does not affect resources that are
+        /// already loaded.
+        /// </remarks>
+        public IDictionary<Uri, Uri> UriMap { get; }
+
+        /// <summary>
+        /// Gets the converter that converts addresses to files, using the <see cref="UriMap"/>
+        /// </summary>
+        internal UriConverter UriConverter { get; }
 
         /// <summary>
         /// Gets the resources whose load has started, in that order, since the start of the outermost load that is in progress. It is
@@ -84,7 +103,8 @@ namespace ECoreNetto.Resource
         /// <remarks>
         /// If a resource with the same URI is already contained in the set (for example because it was
         /// demand-loaded as a dependency of another resource), the existing resource is returned rather than
-        /// registering a duplicate. Duplicate URIs would break URI-based lookups for the whole set.
+        /// registering a duplicate. Duplicate URIs would break URI-based lookups for the whole set. An address in the
+        /// <see cref="UriMap"/> is converted, so that the resource has the <see cref="Uri"/> of its file.
         /// </remarks>
         public Resource CreateResource(Uri uri)
         {
@@ -92,6 +112,8 @@ namespace ECoreNetto.Resource
             {
                 throw new ArgumentNullException(nameof(uri));
             }
+
+            uri = this.UriConverter.Normalize(uri);
 
             var existing = this.FindResource(uri);
             if (existing != null)
@@ -135,6 +157,20 @@ namespace ECoreNetto.Resource
         }
 
         /// <summary>
+        /// Queries whether a <see cref="Uri"/> points at a file that exists on disk
+        /// </summary>
+        /// <param name="uri">
+        /// the <see cref="Uri"/>
+        /// </param>
+        /// <returns>
+        /// true when the file exists, false when it doesn't or when the <paramref name="uri"/> is another kind of address
+        /// </returns>
+        internal static bool FileExists(Uri uri)
+        {
+            return uri.IsFile && File.Exists(uri.LocalPath);
+        }
+
+        /// <summary>
         /// Returns a tree iterator that iterates over all the direct resources and over the content tree of each.
         /// </summary>
         /// <returns>
@@ -166,7 +202,7 @@ namespace ECoreNetto.Resource
         /// Returns the resource resolved by the URI.
         /// </summary>
         /// <param name="uri">
-        /// the URI to resolve.
+        /// the URI to resolve. An address in the <see cref="UriMap"/> is converted.
         /// </param>
         /// <param name="loadOnDemand">
         /// whether to create and load the resource, if it doesn't already exist, and to load an existing resource that isn't loaded,
@@ -183,10 +219,12 @@ namespace ECoreNetto.Resource
                 throw new ArgumentNullException(nameof(uri));
             }
 
+            uri = this.UriConverter.Normalize(uri);
+
             var existing = this.FindResource(uri);
             if (existing != null)
             {
-                if (loadOnDemand && existing.IsLoadRequired && File.Exists(uri.LocalPath))
+                if (loadOnDemand && existing.IsLoadRequired && FileExists(uri))
                 {
                     existing.Load(null);
                 }
@@ -196,7 +234,7 @@ namespace ECoreNetto.Resource
 
             if (loadOnDemand)
             {
-                if (!File.Exists(uri.LocalPath))
+                if (!FileExists(uri))
                 {
                     this.logger.LogTrace(
                         "The resource for uri '{0}' could not be demand-loaded because the file does not exist", uri);

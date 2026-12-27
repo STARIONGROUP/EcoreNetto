@@ -133,8 +133,8 @@ namespace ECoreNetto.Tests.Resource
 
             Assert.That(
                 () => resource.Load(null),
-                Throws.InvalidOperationException.With.Message.EqualTo(
-                    "The reference '../a/base.ecore#//Missing' could not be resolved to a 'EClass'; it resolved to 'null (unresolved)'."));
+                Throws.InvalidOperationException.With.Message.StartsWith(
+                    "The reference '../a/base.ecore#//Missing' could not be resolved to a 'EClass'; it resolved to 'null (unresolved)'. The reference '../a/base.ecore#//Missing' could not be resolved in resource '"));
 
             Assert.That(resource.Errors.Single().Message, Does.StartWith("The reference '../a/base.ecore#//Missing' could not be resolved in resource").And.Contain("/a/base.ecore"));
         }

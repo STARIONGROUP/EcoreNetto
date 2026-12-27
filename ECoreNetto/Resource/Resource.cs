@@ -90,6 +90,11 @@ namespace ECoreNetto.Resource
         private const string EcoreNamespacePrefix = "http://www.eclipse.org/emf/2002/Ecore#";
 
         /// <summary>
+        /// The address of the file with the Ecore types in Eclipse, which is another way to refer to the built-in Ecore types
+        /// </summary>
+        private const string EcorePluginPrefix = "platform:/plugin/org.eclipse.emf.ecore/model/Ecore.ecore#";
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="Resource"/> class.
         /// </summary>
         /// <param name="loggerFactory">
@@ -299,7 +304,8 @@ namespace ECoreNetto.Resource
         /// </summary>
         /// <remarks>
         /// The fragment encoding will typically be that produced by getURIFragment. The part in front of the '#' is the path of the file,
-        /// relative to the file of this resource. The part after the '#' is searched in that file only.
+        /// relative to the file of this resource, or an address in the <see cref="ECoreNetto.Resource.ResourceSet.UriMap"/>. The part
+        /// after the '#' is searched in that file only.
         /// </remarks>
         /// <param name="uriFragment">
         /// the fragment to resolve.
@@ -361,7 +367,7 @@ namespace ECoreNetto.Resource
             // bare xmi:id.
             var inDocumentFragment = uriFragments.Length > 1 ? uriFragments[1] : filePart;
 
-            if (!Path.HasExtension(filePart))
+            if (!Path.HasExtension(filePart) && !this.IsAddress(filePart))
             {
                 // the fragment does not point at another resource file: resolve a positional path or an
                 // xmi:id within this resource, otherwise it cannot be resolved.
@@ -372,6 +378,12 @@ namespace ECoreNetto.Resource
                 }
 
                 return localResolved;
+            }
+
+            var ecoreType = this.FindEcoreTypeByRelativePath(filePart, inDocumentFragment);
+            if (ecoreType != null)
+            {
+                return ecoreType;
             }
 
             var resource = this.QueryReferencedResource(uriFragment, filePart);
@@ -438,20 +450,20 @@ namespace ECoreNetto.Resource
         /// Finds a built-in Ecore type by exact key
         /// </summary>
         /// <param name="uriFragment">
-        /// The type name preceded by a double slash, or the same text prefixed with the Ecore namespace URI
+        /// The type name preceded by a double slash, or the same text prefixed with the Ecore namespace URI or with the address of
+        /// the Ecore file in Eclipse
         /// </param>
         /// <returns>
         /// The built-in type, or null when there is no such type
         /// </returns>
         /// <remarks>
-        /// Stripping the namespace prefix lets one exact lookup cover both forms. A substring match would mix up type names that
+        /// Stripping the prefix lets one exact lookup cover all forms. A substring match would mix up type names that
         /// share a prefix, for example EClass versus EClassifier, or EString versus EStringToStringMapEntry.
         /// </remarks>
         private EObject? FindEcoreType(string uriFragment)
         {
-            var ecoreTypeKey = uriFragment.StartsWith(EcoreNamespacePrefix, StringComparison.Ordinal)
-                ? uriFragment.Substring(EcoreNamespacePrefix.Length)
-                : uriFragment;
+            var prefix = new[] { EcoreNamespacePrefix, EcorePluginPrefix }.FirstOrDefault(x => uriFragment.StartsWith(x, StringComparison.Ordinal));
+            var ecoreTypeKey = prefix == null ? uriFragment : uriFragment.Substring(prefix.Length);
 
             return this.eCoreTypes.TryGetValue(ecoreTypeKey, out var ecoreType) ? ecoreType : null;
         }
@@ -463,17 +475,15 @@ namespace ECoreNetto.Resource
         /// The complete reference, used in the diagnostic message
         /// </param>
         /// <param name="filePart">
-        /// The path of the file, relative to the file of this resource
+        /// The path of the file, relative to the file of this resource, or an address
         /// </param>
         /// <returns>
-        /// The <see cref="Resource"/>, or null when its file does not exist. That is recorded as an error.
+        /// The <see cref="Resource"/>, or null when its file does not exist or when there is no mapping for the address. That is
+        /// recorded as an error.
         /// </returns>
         private Resource? QueryReferencedResource(string uriFragment, string filePart)
         {
-            // resolve the file part against the current resource URI (proper URI resolution handles escaped
-            // path segments and any file extension without hardcoded string manipulation). The absolute form is used,
-            // because a Uri that is created from a file path would escape the escaped characters of the file part again.
-            var resourceUri = new Uri(new Uri(this.URI.AbsoluteUri), filePart);
+            var resourceUri = this.QueryReferencedUri(filePart);
 
             this.logger.LogTrace("EObject not found in current resource, loading other resources: {0}", resourceUri);
 
@@ -482,11 +492,13 @@ namespace ECoreNetto.Resource
             // a resource that is still being loaded is used as it is, because files can refer to each other
             if (resource == null || (resource != this && resource.IsLoadRequired))
             {
-                if (!File.Exists(resourceUri.LocalPath))
+                if (!ECoreNetto.Resource.ResourceSet.FileExists(resourceUri))
                 {
                     // the referenced '.ecore' resource does not exist: record a descriptive diagnostic
                     // and report the reference as unresolved rather than throwing a raw FileNotFoundException
-                    var message = $"The reference '{uriFragment}' points at resource '{resourceUri.LocalPath}' which could not be found.";
+                    var message = resourceUri.IsFile
+                        ? $"The reference '{uriFragment}' points at resource '{resourceUri.LocalPath}' which could not be found."
+                        : $"The reference '{uriFragment}' points at address '{resourceUri.AbsoluteUri}', and no mapping to a file was found for it in the UriMap of the ResourceSet.";
                     this.AddError(message);
                     this.logger.LogTrace(message);
 
@@ -503,6 +515,81 @@ namespace ECoreNetto.Resource
             }
 
             return resource;
+        }
+
+        /// <summary>
+        /// Finds a built-in Ecore type that is referred to with a relative path between plug-ins, such as
+        /// <c>../../org.eclipse.emf.ecore/model/Ecore.ecore#//EString</c>, when that file does not exist
+        /// </summary>
+        /// <param name="filePart">
+        /// The path of the file, relative to the file of this resource
+        /// </param>
+        /// <param name="inDocumentFragment">
+        /// The part of the reference after the '#'
+        /// </param>
+        /// <returns>
+        /// The built-in type, or null when the path is not that of the Ecore file or when there is no such type
+        /// </returns>
+        private EObject? FindEcoreTypeByRelativePath(string filePart, string inDocumentFragment)
+        {
+            var isEcoreAddress = this.ResourceSet!.UriConverter.QueryAddresses(this.URI)
+                .Any(address => new Uri(address, filePart).AbsoluteUri + "#" == EcorePluginPrefix);
+
+            return isEcoreAddress && !ECoreNetto.Resource.ResourceSet.FileExists(new Uri(new Uri(this.URI.AbsoluteUri), filePart))
+                ? this.FindEcoreType(EcorePluginPrefix + inDocumentFragment)
+                : null;
+        }
+
+        /// <summary>
+        /// Queries the <see cref="Uri"/> of the file that a reference points at
+        /// </summary>
+        /// <param name="filePart">
+        /// The path of the file, relative to the file of this resource, or an address
+        /// </param>
+        /// <returns>
+        /// The <see cref="Uri"/> of the file, or the address when there is no mapping for it
+        /// </returns>
+        private Uri QueryReferencedUri(string filePart)
+        {
+            var resourceSet = this.ResourceSet!;
+
+            // resolve the file part against the current resource URI (proper URI resolution handles escaped
+            // path segments and any file extension without hardcoded string manipulation). The absolute form is used,
+            // because a Uri that is created from a file path would escape the escaped characters of the file part again.
+            var resourceUri = resourceSet.UriConverter.Normalize(new Uri(new Uri(this.URI.AbsoluteUri), filePart));
+
+            if (IsAvailable(resourceUri))
+            {
+                return resourceUri;
+            }
+
+            // a relative path between plug-ins is relative to their addresses, because their folders can be in different places
+            return resourceSet.UriConverter.QueryAddresses(this.URI)
+                .Select(address => resourceSet.UriConverter.Normalize(new Uri(address, filePart)))
+                .FirstOrDefault(IsAvailable) ?? resourceUri;
+
+            bool IsAvailable(Uri uri)
+            {
+                return resourceSet.FindResource(uri) != null || ECoreNetto.Resource.ResourceSet.FileExists(uri);
+            }
+        }
+
+        /// <summary>
+        /// Queries whether the file part of a reference is an address, such as <c>http://www.example.org/base</c>
+        /// </summary>
+        /// <param name="filePart">
+        /// The part of the reference in front of the '#'
+        /// </param>
+        /// <returns>
+        /// true when it is an address that can be mapped, false when it is a path or an <c>xmi:id</c>
+        /// </returns>
+        private bool IsAddress(string filePart)
+        {
+            // an xmi:id can contain a colon, but not a slash
+            return this.ResourceSet != null
+                && filePart.Contains(":/")
+                && Uri.TryCreate(filePart, UriKind.Absolute, out var uri)
+                && !uri.IsFile;
         }
 
         /// <summary>
@@ -533,20 +620,24 @@ namespace ECoreNetto.Resource
         /// </returns>
         /// <exception cref="InvalidOperationException">
         /// Thrown when the <paramref name="uriFragment"/> cannot be resolved, or resolves to an object
-        /// that is not a <typeparamref name="T"/>. The exception message names the offending fragment.
+        /// that is not a <typeparamref name="T"/>. The exception message names the offending fragment, and the cause when it is known.
         /// </exception>
         public T GetEObject<T>(string uriFragment) where T : EObject
         {
             // the reference to a type parameter does not tell whether it belongs to a class or to an operation
             var alternativePrefix = typeof(T) == typeof(ETypeParameter) ? "EOperation::" : string.Empty;
 
+            var errorCount = this.errors.Count;
             var eObject = this.GetEObject(uriFragment, alternativePrefix);
 
             if (eObject is not T typedEObject)
             {
+                // the cause, for example a file that does not exist, is the last error that was recorded
+                var cause = eObject == null && this.errors.Count > errorCount ? $" {this.errors[this.errors.Count - 1].Message}" : string.Empty;
+
                 throw new InvalidOperationException(
                     $"The reference '{uriFragment}' could not be resolved to a '{typeof(T).Name}'; " +
-                    $"it resolved to '{(eObject == null ? "null (unresolved)" : eObject.GetType().Name)}'.");
+                    $"it resolved to '{(eObject == null ? "null (unresolved)" : eObject.GetType().Name)}'.{cause}");
             }
 
             return typedEObject;

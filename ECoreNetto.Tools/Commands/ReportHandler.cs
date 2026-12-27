@@ -10,6 +10,7 @@
 namespace ECoreNetto.Tools.Commands
 {
     using System;
+    using System.Collections.Generic;
     using System.CommandLine;
     using System.Diagnostics;
     using System.IO;
@@ -93,6 +94,11 @@ namespace ECoreNetto.Tools.Commands
         private bool includeReferencedModels;
 
         /// <summary>
+        /// The mappings from an address to a file or folder, each in the form <c>address=location</c>
+        /// </summary>
+        private string[] uriMappings = [];
+
+        /// <summary>
         /// Asynchronously invokes the <see cref="ReportHandler"/>
         /// </summary>
         /// <param name="parseResult">
@@ -115,7 +121,7 @@ namespace ECoreNetto.Tools.Commands
 
             this.ProcessParseResult(parseResult);
 
-            if (!this.InputValidation())
+            if (!this.InputValidation() || !this.ProcessUriMappings())
             {
                 return -1;
             }
@@ -206,6 +212,71 @@ namespace ECoreNetto.Tools.Commands
             this.outputReport = parseResult.GetValue<FileInfo>("--output-report")!;
             this.includeReferencedModels = parseResult.GetValue<bool>("--include-referenced-models");
             this.inputDirectory = parseResult.GetValue<DirectoryInfo?>("--input-directory");
+            this.uriMappings = parseResult.GetValue<string[]>("--uri-map")!;
+        }
+
+        /// <summary>
+        /// Validates the mappings from an address to a file or folder, and adds them to the <see cref="IReportGenerator.UriMap"/> of the
+        /// <see cref="ReportGenerator"/>
+        /// </summary>
+        /// <returns>
+        /// true when all mappings are valid, false when not
+        /// </returns>
+        private bool ProcessUriMappings()
+        {
+            var addresses = new HashSet<string>();
+
+            foreach (var uriMapping in this.uriMappings)
+            {
+                var parts = uriMapping.Split('=', 2);
+                var location = parts[^1].Trim();
+
+                if (parts.Length != 2 || location.Length == 0)
+                {
+                    return ReportInvalidUriMapping("The specified uri-map is not in the form address=location", uriMapping);
+                }
+
+                if (!Uri.TryCreate(parts[0].Trim(), UriKind.Absolute, out var address) || address.IsFile)
+                {
+                    return ReportInvalidUriMapping("The specified uri-map does not start with an address such as platform:/plugin/org.example/", uriMapping);
+                }
+
+                if (!addresses.Add(address.AbsoluteUri.TrimEnd('/')))
+                {
+                    return ReportInvalidUriMapping("The address of the specified uri-map is mapped more than once", uriMapping);
+                }
+
+                if (!Path.Exists(location))
+                {
+                    return ReportInvalidUriMapping("The file or folder of the specified uri-map does not exist", uriMapping);
+                }
+
+                this.ReportGenerator.UriMap[address] = new Uri(Path.GetFullPath(location));
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Writes a message about an invalid mapping to the console
+        /// </summary>
+        /// <param name="message">
+        /// The description of the problem
+        /// </param>
+        /// <param name="uriMapping">
+        /// The invalid mapping
+        /// </param>
+        /// <returns>
+        /// false, the result of the validation
+        /// </returns>
+        private static bool ReportInvalidUriMapping(string message, string uriMapping)
+        {
+            AnsiConsole.WriteLine("");
+            AnsiConsole.MarkupLine($"[red]{message}[/]");
+            AnsiConsole.MarkupLine($"[purple]{Markup.Escape(uriMapping)}[/]");
+            AnsiConsole.WriteLine("");
+
+            return false;
         }
 
         /// <summary>

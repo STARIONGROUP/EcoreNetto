@@ -36,7 +36,7 @@ When installed as a global tool the command name is `ecoretools`.
 `Program.cs` builds a Generic Host with **Autofac** as the DI container and **Serilog** for file logging, then assembles a `System.CommandLine` `RootCommand`. Each report type is a `Command` + nested `Handler` pair:
 
 - Subcommands: `xl-report`, `html-report`, `markdown-report`, `model-inspection` (see `Commands/`).
-- Each command derives from `ReportCommand` (shared options: `--input-model`/`-i`, `--output-report`/`-o`, `--auto-open-report`/`-a`, `--no-logo`, `--log-level`).
+- Each command derives from `ReportCommand` (shared options: `--input-model`/`-i`, `--output-report`/`-o`, `--auto-open-report`/`-a`, `--uri-map`/`-m`, `--no-logo`, `--log-level`).
 - Each handler derives from `ReportHandler`, which orchestrates version-check → input validation → extension validation → `IReportGenerator.GenerateReport(...)`, all wrapped in Spectre.Console status UI.
 - Report generators are resolved from DI (registered in `Program.CreateHostBuilder`) and live in `ECoreNetto.Reporting`, **not** in the Tools project. Adding a new report means: a generator interface+impl in Reporting, DI registration, a `Command`, and a `Handler`.
 
@@ -56,7 +56,7 @@ Loading flow (this is the key cross-file pattern):
 1. `ResourceSet.CreateResource(uri)` creates a `Resource` for an `.ecore` file URI.
 2. `Resource.Load(...)` runs the internal `ECoreParser.ParseXml()`, which loads the XML, builds the root `EPackage`, and calls `ReadXml` recursively.
 3. Deserialization is **two-phase**: first every `EObject.ReadXml` stores raw XML attributes into the `Attributes` dictionary; *then* `ECoreParser` iterates `resource.AllContents()` and calls the abstract `SetProperties()` on each element to resolve typed properties and cross-references. When adding a new model element type, follow this pattern — populate `Attributes` in `ReadXml`, resolve them in `SetProperties`.
-4. Cross-resource references (`eType`, `eSuperTypes`, `eOpposite`) are resolved lazily via `Resource.GetEObject(uriFragment)`, which demand-loads other `.ecore` files into the same `ResourceSet`. `EObject.ProcessAttributeValue` rewrites implicit `#//` references to point at the current top package.
+4. Cross-resource references (`eType`, `eSuperTypes`, `eOpposite`) are resolved lazily via `Resource.GetEObject(uriFragment)`, which demand-loads other `.ecore` files into the same `ResourceSet`. `EObject.ProcessAttributeValue` rewrites implicit `#//` references to point at the current top package. Addresses such as `platform:/plugin/org.example/model/base.ecore` are converted to files with `ResourceSet.UriMap` (`UriConverter`); a resource always has the URI of its file. The built-in Ecore types are found first, also by their `platform:/plugin` address.
 
 Logging throughout uses optional injected `ILoggerFactory`, falling back to `NullLogger` when null — preserve this convention in new classes.
 

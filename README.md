@@ -44,6 +44,21 @@ foreach (var classifier in rootPackage.EClassifiers)
 }
 ```
 
+### Eclipse addresses
+
+Files from Eclipse can refer to other files with an address, such as `platform:/plugin/org.example.base/model/base.ecore`. Add the location of these files to the `UriMap` before you load the model. A key is a complete address or the start of one, and the longest matching key is used:
+
+```csharp
+resourceSet.UriMap.Add(new Uri("platform:/plugin/"), new Uri(@"C:\path\to\plugins\"));
+resourceSet.UriMap.Add(new Uri("platform:/plugin/org.example.base/"), new Uri(@"C:\path\to\base\"));
+```
+
+The built-in Ecore types, in `platform:/plugin/org.eclipse.emf.ecore/model/Ecore.ecore`, don't need a mapping. The report generators of **ECoreNetto.Reporting** have the same `UriMap`, and **ECoreNetto.Tools** has the option `--uri-map`:
+
+```
+ecoretools html-report -i model.ecore -m platform:/plugin/=C:\path\to\plugins -m platform:/plugin/org.example.base/=C:\path\to\base
+```
+
 ## ECoreNetto.Extensions
 
 The **ECoreNetto.Extensions** library provides extensions methods to the EcoreNetto library to support code generation. This library is part of the EcoreNetto ecosystem.

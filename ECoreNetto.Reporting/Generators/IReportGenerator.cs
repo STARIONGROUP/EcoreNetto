@@ -10,6 +10,7 @@
 namespace ECoreNetto.Reporting.Generators
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
 
     /// <summary>
@@ -18,6 +19,12 @@ namespace ECoreNetto.Reporting.Generators
     /// </summary>
     public interface IReportGenerator
     {
+        /// <summary>
+        /// Gets the map from an address, or the start of an address, such as <c>platform:/plugin/org.example/</c>, to the file or folder
+        /// where it can be found. It is used to load the files that a model refers to.
+        /// </summary>
+        public IDictionary<Uri, Uri> UriMap { get; }
+
         /// <summary>
         /// Generates a report that contains all classes, attributes and their documentation
         /// </summary>

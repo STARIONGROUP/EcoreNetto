@@ -49,6 +49,12 @@ namespace ECoreNetto.Reporting.Generators
         }
 
         /// <summary>
+        /// Gets the map from an address, or the start of an address, such as <c>platform:/plugin/org.example/</c>, to the file or folder
+        /// where it can be found. It is used to load the files that a model refers to. See <see cref="ResourceSet.UriMap"/>.
+        /// </summary>
+        public IDictionary<Uri, Uri> UriMap { get; } = new Dictionary<Uri, Uri>();
+
+        /// <summary>
         /// Verifies whether the extension of the <paramref name="outputPath"/> is valid or not
         /// </summary>
         /// <param name="outputPath">
@@ -80,7 +86,7 @@ namespace ECoreNetto.Reporting.Generators
 
             var uri = new System.Uri(modelPath.FullName);
 
-            var resourceSet = new ResourceSet(this.loggerFactory);
+            var resourceSet = this.CreateResourceSet();
             var resource = resourceSet.CreateResource(uri);
 
             var rootPackage = resource.Load(null);
@@ -109,7 +115,7 @@ namespace ECoreNetto.Reporting.Generators
 
             this.logger.LogInformation("Loading Ecore model and referenced models from {0}", modelPath.FullName);
 
-            var resourceSet = new ResourceSet(this.loggerFactory);
+            var resourceSet = this.CreateResourceSet();
             var uri = new System.Uri(modelPath.FullName);
             var resource = resourceSet.CreateResource(uri);
             resource.Load(null);
@@ -137,7 +143,7 @@ namespace ECoreNetto.Reporting.Generators
 
             this.logger.LogInformation("Loading all Ecore models from directory {0}", inputDirectory.FullName);
 
-            var resourceSet = new ResourceSet(this.loggerFactory);
+            var resourceSet = this.CreateResourceSet();
 
             foreach (var file in inputDirectory.EnumerateFiles("*.ecore"))
             {
@@ -148,6 +154,24 @@ namespace ECoreNetto.Reporting.Generators
             }
 
             return QueryRootPackages(resourceSet);
+        }
+
+        /// <summary>
+        /// Creates a <see cref="ResourceSet"/> that uses the <see cref="UriMap"/>
+        /// </summary>
+        /// <returns>
+        /// The <see cref="ResourceSet"/>
+        /// </returns>
+        private ResourceSet CreateResourceSet()
+        {
+            var resourceSet = new ResourceSet(this.loggerFactory);
+
+            foreach (var entry in this.UriMap)
+            {
+                resourceSet.UriMap.Add(entry);
+            }
+
+            return resourceSet;
         }
 
         /// <summary>
