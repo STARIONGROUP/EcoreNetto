@@ -66,7 +66,7 @@ namespace ECoreNetto
                 throw new ArgumentNullException(nameof(reader));
             }
 
-            this.logger.LogTrace("deserializing child nodes of EEnum {0}:{1}", this.Identifier, this.Name);
+            this.logger.LogTrace("deserializing child nodes of EEnum {0}:{1}", this.LogIdentifier, this.Name);
 
             base.DeserializeChildNode(reader);
 

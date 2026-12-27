@@ -13,6 +13,7 @@ namespace ECoreNetto
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Runtime.CompilerServices;
     using System.Xml;
 
     using Microsoft.Extensions.Logging;
@@ -77,6 +78,11 @@ namespace ECoreNetto
         /// Gets the identifier for this <see cref="EModelElement"/>
         /// </summary>
         public virtual string Identifier { get; set; } = null!;
+
+        /// <summary>
+        /// Gets the identifier as an object that only creates its text when it is written to a log
+        /// </summary>
+        internal virtual object? LogIdentifier => this.Identifier;
 
         /// <summary>
         /// Gets the collection of xml-attributes of this object that are present
@@ -344,8 +350,13 @@ namespace ECoreNetto
         /// <param name="element">
         /// The <see cref="XmlReader"/>
         /// </param>
+        /// <exception cref="InsufficientExecutionStackException">
+        /// If the elements are nested too deeply for the stack of the current thread.
+        /// </exception>
         public virtual void ReadXml(XmlNode element)
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+
             this.SaveAttributes(element);
             this.RegisterXmiId();
             this.ReadChildNodes(element);

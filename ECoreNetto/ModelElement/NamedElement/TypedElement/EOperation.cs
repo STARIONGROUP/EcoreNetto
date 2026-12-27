@@ -13,6 +13,8 @@ namespace ECoreNetto
     using System.Collections.Generic;
     using System.Xml;
 
+    using ECoreNetto.Utils;
+
     using Microsoft.Extensions.Logging;
     using Microsoft.Extensions.Logging.Abstractions;
 
@@ -101,7 +103,7 @@ namespace ECoreNetto
         /// </summary>
         internal override void SetProperties()
         {
-            this.logger.LogTrace("setting properties of EOperation {0}:{1}", this.Identifier, this.Name);
+            this.logger.LogTrace("setting properties of EOperation {0}:{1}", this.LogIdentifier, this.Name);
 
             base.SetProperties();
 
@@ -138,6 +140,17 @@ namespace ECoreNetto
         }
 
         /// <summary>
+        /// Builds the <see cref="IdentifierKey"/> while this element is read. Its text is the same as that of <see cref="BuildIdentifier"/>
+        /// </summary>
+        /// <returns>
+        /// The <see cref="IdentifierKey"/>
+        /// </returns>
+        internal override IdentifierKey BuildIdentifierKey()
+        {
+            return this.EContainingClass.QueryIdentifierKey().Append(this.Name).WithPrefix("EOperation::");
+        }
+
+        /// <summary>
         /// Instantiate new <see cref="EModelElement"/> from the current node of the <see cref="XmlNode"/>
         /// </summary>
         /// <param name="reader">
@@ -150,7 +163,7 @@ namespace ECoreNetto
                 throw new ArgumentNullException(nameof(reader));
             }
 
-            this.logger.LogTrace("deserializing child nodes of EPackage {0}:{1}", this.Identifier, this.Name);
+            this.logger.LogTrace("deserializing child nodes of EPackage {0}:{1}", this.LogIdentifier, this.Name);
 
             base.DeserializeChildNode(reader);
 

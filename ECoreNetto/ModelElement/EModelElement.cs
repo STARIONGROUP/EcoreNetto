@@ -10,6 +10,7 @@
 namespace ECoreNetto
 {
     using System;
+    using System.Runtime.CompilerServices;
     using System.Xml;
 
     using Microsoft.Extensions.Logging;
@@ -61,9 +62,14 @@ namespace ECoreNetto
         /// <summary>
         /// Set the properties of this <see cref="EModelElement"/>
         /// </summary>
+        /// <exception cref="InsufficientExecutionStackException">
+        /// If the elements are nested too deeply for the stack of the current thread.
+        /// </exception>
         internal override void SetProperties()
         {
-            this.logger.LogTrace("setting properties of EModelElement {0}", this.Identifier);
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+
+            this.logger.LogTrace("setting properties of EModelElement {0}", this.LogIdentifier);
 
             // Ensure invocation of setProperties on contained EAnnotations collection
             foreach (var annotation in this.EAnnotations)
@@ -83,7 +89,7 @@ namespace ECoreNetto
                 throw new ArgumentNullException(nameof(reader));
             }
 
-            this.logger.LogTrace("deserializing child nodes of EModelElement {0}", this.Identifier);
+            this.logger.LogTrace("deserializing child nodes of EModelElement {0}", this.LogIdentifier);
 
             if (reader.Name == EcoreAnnotation && reader.NodeType == XmlNodeType.Element)
             {

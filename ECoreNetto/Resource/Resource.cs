@@ -51,6 +51,16 @@ namespace ECoreNetto.Resource
         private bool isLoaded;
 
         /// <summary>
+        /// backing field that is used to register whether a <see cref="Resource"/> is being loaded
+        /// </summary>
+        private bool isLoading;
+
+        /// <summary>
+        /// The other resources in which the references of this <see cref="Resource"/> were resolved while it was loaded
+        /// </summary>
+        private readonly HashSet<Resource> referencedResources = new HashSet<Resource>();
+
+        /// <summary>
         /// a list of errors that may be populated during loading of the <see cref="Resource"/>
         /// </summary>
         private readonly List<Diagnostic> errors;
@@ -159,7 +169,7 @@ namespace ECoreNetto.Resource
                 this.eCoreTypes.Add(xmlType.Key, xmlType.Value);
             }
 
-            this.Cache = new Dictionary<string, EObject>();
+            this.Cache = new Dictionary<IdentifierKey, EObject>();
             this.idToEObject = new Dictionary<string, EObject>();
 
             this.isLoaded = false;
@@ -199,7 +209,18 @@ namespace ECoreNetto.Resource
         /// <summary>
         /// Gets or sets the Cache containing all parsed <see cref="EObject"/>
         /// </summary>
-        internal Dictionary<string, EObject> Cache { get; set; }
+        internal Dictionary<IdentifierKey, EObject> Cache { get; set; }
+
+        /// <summary>
+        /// Gets the number of the last suffix that was given to an element with the same identifier as an earlier element
+        /// </summary>
+        internal Dictionary<IdentifierKey, int> DuplicateCounts { get; } = new Dictionary<IdentifierKey, int>();
+
+        /// <summary>
+        /// Gets a value indicating whether the file of this <see cref="Resource"/> still has to be loaded before its content can be
+        /// used. That is not the case while it is being loaded, or when content was added without loading a file.
+        /// </summary>
+        internal bool IsLoadRequired => !this.isLoaded && !this.isLoading && this.Contents.Count == 0;
 
         /// <summary>
         /// Returns a tree iterator that iterates over all the direct contents and indirect contents of this resource.
@@ -378,7 +399,9 @@ namespace ECoreNetto.Resource
             visitedResources.Add(this);
 
             var resource = this.ResourceSet!.Resources.SingleOrDefault(x => x.URI == resourceUri);
-            if (resource == null)
+
+            // a resource that is still being loaded is used as it is, because files can refer to each other
+            if (resource == null || (resource != this && resource.IsLoadRequired))
             {
                 if (!File.Exists(resourceUri.LocalPath))
                 {
@@ -391,8 +414,13 @@ namespace ECoreNetto.Resource
                     return null;
                 }
 
-                resource = this.ResourceSet.CreateResource(resourceUri);
+                resource ??= this.ResourceSet.CreateResource(resourceUri);
                 resource.Load(null);
+            }
+
+            if (this.isLoading && resource != this)
+            {
+                this.referencedResources.Add(resource);
             }
 
             // a positional path or an xmi:id is resolved structurally within the owning resource. That owning
@@ -647,8 +675,9 @@ namespace ECoreNetto.Resource
         /// </summary>
         /// <remarks>
         /// Options are handled generically as feature-to-setting entries; the resource will ignore options it doesn't recognize.
-        /// When the load fails because the file is missing or malformed, a descriptive <see cref="Diagnostic"/> is
-        /// recorded in <see cref="Errors"/> before the exception is surfaced.
+        /// When the load fails because the file is missing, malformed or nested too deeply, a descriptive <see cref="Diagnostic"/> is
+        /// recorded in <see cref="Errors"/> before the exception is surfaced. A failed load leaves no content behind, neither in this
+        /// resource nor in the resources that were loaded along with it, so that the load can be tried again.
         /// </remarks>
         /// <param name="options">
         /// The load options
@@ -662,6 +691,10 @@ namespace ECoreNetto.Resource
         /// <exception cref="System.Xml.XmlException">
         /// If the resource's file is not well-formed XML.
         /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// If the elements in the resource's file, or the files that refer to each other, are nested too deeply for the stack of the
+        /// current thread.
+        /// </exception>
         public EPackage Load(Dictionary<object, object>? options)
         {
             if (this.isLoaded)
@@ -673,11 +706,42 @@ namespace ECoreNetto.Resource
 
             var sw = Stopwatch.StartNew();
 
-            var parser = new ECoreParser(this, this.loggerFactory);
-            var package = parser.ParseXml();
+            var loadedResources = this.ResourceSet?.ResourcesInCurrentLoad ?? new List<Resource>();
+            var firstIndex = loadedResources.Count;
+            loadedResources.Add(this);
 
-            this.Contents.Add(package);
-            this.isLoaded = true;
+            this.warnings.Clear();
+            this.errors.Clear();
+            this.isLoading = true;
+
+            EPackage package;
+
+            try
+            {
+                var parser = new ECoreParser(this, this.loggerFactory);
+                package = parser.ParseXml();
+
+                this.Contents.Add(package);
+                this.isLoaded = true;
+            }
+            finally
+            {
+                this.isLoading = false;
+
+                if (!this.isLoaded)
+                {
+                    // a resource that was loaded along with this one can refer to objects of this one
+                    foreach (var loadedResource in loadedResources.Skip(firstIndex))
+                    {
+                        loadedResource.ClearContent();
+                    }
+                }
+
+                if (!this.isLoaded || firstIndex == 0)
+                {
+                    loadedResources.RemoveRange(firstIndex, loadedResources.Count - firstIndex);
+                }
+            }
 
             this.logger.LogInformation("Package: '{0}' with prefix {1} and uri {2} loaded in {3} [ms]",
                 package.Name, package.NsPrefix, package.NsUri, sw.ElapsedMilliseconds);
@@ -712,16 +776,48 @@ namespace ECoreNetto.Resource
         }
 
         /// <summary>
-        /// Clears the contents, errors, and warnings of the resource and marks it as unloaded. 
+        /// Clears the contents, errors, and warnings of the resource and marks it as unloaded. The loaded resources in the same
+        /// <see cref="ResourceSet"/> that refer to this resource, directly or through other resources, are unloaded as well.
         /// </summary>
         /// <remarks>
-        /// It walks the content tree, and sets each content object to be a proxy. The resource will remain in the resource set, and can be subsequently reloaded. 
+        /// A resource that refers to an unloaded resource would keep the objects from before the unload. The resources remain in the
+        /// resource set, and can be subsequently reloaded. Objects that were queried before the unload are not updated.
         /// </remarks>
         public void UnLoad()
         {
+            var resourcesToUnload = new Queue<Resource>();
+            resourcesToUnload.Enqueue(this);
+
+            while (resourcesToUnload.Count > 0)
+            {
+                var resource = resourcesToUnload.Dequeue();
+                resource.ClearContent();
+                resource.warnings.Clear();
+                resource.errors.Clear();
+
+                if (this.ResourceSet == null)
+                {
+                    continue;
+                }
+
+                foreach (var referringResource in this.ResourceSet.Resources.Where(x => x.isLoaded && x.referencedResources.Contains(resource)))
+                {
+                    resourcesToUnload.Enqueue(referringResource);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Clears the contents of the resource, including the registered identifiers, and marks it as unloaded. The
+        /// errors and warnings are kept.
+        /// </summary>
+        private void ClearContent()
+        {
             this.Contents.Clear();
-            this.warnings.Clear();
-            this.errors.Clear();
+            this.Cache.Clear();
+            this.DuplicateCounts.Clear();
+            this.idToEObject.Clear();
+            this.referencedResources.Clear();
             this.isLoaded = false;
         }
 

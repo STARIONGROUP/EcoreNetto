@@ -91,7 +91,10 @@ namespace ECoreNetto.Reporting.Generators
             sb.AppendLine($"----- PACKAGE {package.Name} ANALYSIS ------");
             sb.AppendLine("");
 
-            this.Inspect(package, sb, recursive);
+            foreach (var packageToInspect in QueryPackagesToInspect(package, recursive))
+            {
+                this.Inspect(packageToInspect, sb);
+            }
 
             sb.AppendLine("");
             sb.AppendLine("----- MULTIPLICITY RESULTS ------");
@@ -143,19 +146,34 @@ namespace ECoreNetto.Reporting.Generators
         }
 
         /// <summary>
-        /// Recursively inspects the content of the provided <see cref="EPackage"/>
+        /// Queries the <see cref="EPackage"/>s that need to be inspected
+        /// </summary>
+        /// <param name="package">
+        /// The <see cref="EPackage"/> to start with
+        /// </param>
+        /// <param name="recursive">
+        /// A value indicating whether the sub <see cref="EPackage"/>s need to be inspected as well
+        /// </param>
+        /// <returns>
+        /// The <paramref name="package"/>, followed by its direct and indirect sub packages when
+        /// <paramref name="recursive"/> is true
+        /// </returns>
+        private static IEnumerable<EPackage> QueryPackagesToInspect(EPackage package, bool recursive)
+        {
+            return recursive ? package.QueryPackages() : new[] { package };
+        }
+
+        /// <summary>
+        /// Inspects the content of the provided <see cref="EPackage"/>, without its sub packages,
         /// and adds the reported results to the provided <see cref="StringBuilder"/>
         /// </summary>
         /// <param name="package">
         /// The <see cref="EPackage"/> which needs to be inspected
         /// </param>
         /// <param name="sb">
-        /// The <see cref="StringBuilder"/> to which the results of hte inspection are reported
+        /// The <see cref="StringBuilder"/> to which the results of the inspection are reported
         /// </param>
-        /// <param name="recursive">
-        /// A value indicating whether the sub <see cref="EPackage"/>s need to be inspected as well
-        /// </param>
-        private void Inspect(EPackage package, StringBuilder sb, bool recursive)
+        private void Inspect(EPackage package, StringBuilder sb)
         {
             this.logger.LogInformation("Inspecting the contents of EPackage {0}:{1}", package.Identifier, package.Name);
 
@@ -217,14 +235,6 @@ namespace ECoreNetto.Reporting.Generators
                             }
                         }
                     }
-                }
-            }
-
-            if (recursive)
-            {
-                foreach (var subPackage in package.ESubPackages)
-                {
-                    this.Inspect(subPackage, sb, true);
                 }
             }
         }
@@ -364,7 +374,10 @@ namespace ECoreNetto.Reporting.Generators
             sb.AppendLine("----- MISSING DOCUMENTATION ANALYSIS ------");
             sb.AppendLine("");
 
-            this.AnalyzeDocumentation(package, sb, recursive);
+            foreach (var packageToInspect in QueryPackagesToInspect(package, recursive))
+            {
+                AnalyzeDocumentation(packageToInspect, sb);
+            }
 
             sb.AppendLine("");
 
@@ -374,19 +387,16 @@ namespace ECoreNetto.Reporting.Generators
         }
 
         /// <summary>
-        /// Recursively analyzes the documentation of the model and adds the result to the provided
-        /// <see cref="StringBuilder"/>
+        /// Analyzes the documentation of the provided <see cref="EPackage"/>, without its sub packages, and adds the
+        /// result to the provided <see cref="StringBuilder"/>
         /// </summary>
         /// <param name="package">
         /// The <see cref="EPackage"/> which needs to be inspected
         /// </param>
         /// <param name="sb">
-        /// The <see cref="StringBuilder"/>> to which the analysis results are appended
+        /// The <see cref="StringBuilder"/> to which the analysis results are appended
         /// </param>
-        /// <param name="recursive">
-        /// A value indicating whether the sub <see cref="EPackage"/>s need to be Analyzed as well
-        /// </param>
-        private void AnalyzeDocumentation(EPackage package, StringBuilder sb, bool recursive = false)
+        private static void AnalyzeDocumentation(EPackage package, StringBuilder sb)
         {
             sb.AppendLine($"Package.Class:Feature");
             sb.AppendLine();
@@ -402,14 +412,6 @@ namespace ECoreNetto.Reporting.Generators
                              .Where(f => string.IsNullOrEmpty(f.QueryRawDocumentation())))
                 {
                     sb.AppendLine($"{package.Name}.{eClass.Name}:{eStructuralFeature.Name}");
-                }
-            }
-
-            if (recursive)
-            {
-                foreach (var subPackage in package.ESubPackages)
-                {
-                    this.AnalyzeDocumentation(subPackage, sb, true);
                 }
             }
         }
