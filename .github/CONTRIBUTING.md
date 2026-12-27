@@ -113,7 +113,7 @@ Then open `CoverageReport/index.html` in a browser.
 
 ### .NET Tools
 
-The .NET tools that the workflows and these instructions use are listed with a fixed version in `.config/dotnet-tools.json`. Install them with `dotnet tool restore`. Dependabot does not open pull requests for them; to update one, run `dotnet tool update <package id>` and commit the changed file.
+The .NET tools that the workflows and these instructions use are listed with a fixed version in `.config/dotnet-tools.json`. Install them with `dotnet tool restore`. To update one by hand, run `dotnet tool update <package id>` and commit the changed file.
 
 ### Code-Quality Gate
 

@@ -44,7 +44,7 @@ gh release verify-asset x.y.z ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNett
 
 **In a dependency** (a NuGet package):
 
-1. `dotnet restore` fails on a high or critical vulnerability in any package, transitive included (NuGetAudit, see `Directory.Build.props`); the `nuget-reference-check.yml` workflow also reports vulnerable packages.
+1. `dotnet restore` fails on a high or critical vulnerability in any package, transitive included (NuGetAudit, see `Directory.Build.props`); the weekly `nuget-reference-check.yml` workflow fails on every vulnerable package.
 2. Update the package, or override a vulnerable transitive package: add its version to `Directory.Packages.props` and a `PackageReference` to the project that brings it in.
 3. Raise the `<Version>` of the affected packages, add the release to `CHANGELOG.md` with a line for each of them, and release them (the Nuget-Release workflow, `release.yml`). A vulnerability in a package bundled in `ECoreNetto.Tools.exe` also needs a new `ECoreNetto.Tools`.
 

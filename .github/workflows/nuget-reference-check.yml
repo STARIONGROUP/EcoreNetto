@@ -1,6 +1,8 @@
 name: "nuget package reference check"
 
 # The result depends on nuget.org and not on a commit, so the check does not run on a push or a pull request.
+# Outdated and deprecated packages are only listed in the log; Dependabot opens the pull requests that update packages.
+# The run fails on a vulnerable package.
 on:
   schedule:
     - cron: '0 8 * * 1'
@@ -8,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  issues: write # the result is reported in an issue
 
 jobs:
   build:
@@ -22,19 +23,22 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
-    # a high or critical vulnerability is reported by this check, so it must not stop the restore here
+    # fails on a high or critical vulnerability (NuGetAudit, see Directory.Build.props)
     - name: Install dependencies
-      run: dotnet restore EcoreNetto.slnx -p:NuGetAudit=false
+      run: dotnet restore EcoreNetto.slnx
 
-    - name: Check for outdated, deprecated and vulnerable packages
+    - name: List outdated packages
+      run: dotnet list EcoreNetto.slnx package --outdated --include-transitive
+
+    - name: List deprecated packages
+      run: dotnet list EcoreNetto.slnx package --deprecated --include-transitive
+
+    - name: Fail on vulnerable packages
       run: |
-        dotnet list EcoreNetto.slnx package --outdated --no-restore --format json > outdated.json
-        dotnet list EcoreNetto.slnx package --deprecated --include-transitive --no-restore --format json > deprecated.json
-        dotnet list EcoreNetto.slnx package --vulnerable --include-transitive --no-restore --format json > vulnerable.json
-
-    - name: Report the packages in a GitHub issue
-      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-      with:
-        script: |
-          const { run } = require('./.github/scripts/report-nuget-packages.js');
-          await run({ github, context, core });
+        dotnet list EcoreNetto.slnx package --vulnerable --include-transitive > vulnerabilities.log
+        cat vulnerabilities.log
+        # each vulnerable package is on a line that starts with '>'
+        if grep -qE '^ *>' vulnerabilities.log; then
+          echo "::error::Vulnerable packages found, see the log of this step"
+          exit 1
+        fi
