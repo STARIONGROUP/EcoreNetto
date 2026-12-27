@@ -1,0 +1,111 @@
+# Changelog
+
+The changes of the EcoreNetto packages. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the packages follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+The packages are versioned independently, so the changes are grouped by package. A release has a heading for each package that it publishes, with the version of that package. The notes of the releases before 9.0.0 are on the [releases page](https://github.com/STARIONGROUP/EcoreNetto/releases).
+
+## [Unreleased]
+
+### ECoreNetto
+
+- [Fix] resolve references to files in other folders, also with escaped characters in the path; fixes #117
+- [Fix] ignore the case of Windows file paths when a resource is looked up in a `ResourceSet`, so that a file is not loaded twice; #117
+- [Update] record a reference that can't be resolved in the `Errors` of the file that has the reference; #117
+- [Fix] load a resource that is registered in the `ResourceSet` but not loaded when another file refers to it; #122
+- [Fix] a `Resource` can be loaded again after a failed load or after `UnLoad`. After a failed load `AllContents()` is empty, and `UnLoad` also unloads the resources that refer to the unloaded resource; #122
+- [Update] `Resource.Load` throws an `InvalidOperationException` and records an error when elements, or files that refer to each other, are nested too deeply for the current thread; #122
+- [Update] create the text of `Identifier` when it is requested. The text is unchanged, but `Identifier` returns a new string on each call; #122
+- [Update] visit the super types iteratively in `EClass.AllEStructuralFeatures`. The order of the features is unchanged; #121
+- [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
+
+### ECoreNetto.Extensions
+
+- [Fix] `QueryAnchorId` returns different anchors for files with the same name in different folders; #117
+- [Update] visit the sub packages iteratively in `QueryPackages`. The order is unchanged; #122
+- [Update] `QueryTypeHierarchy` returns a super type that is inherited through more than one path once, at its first position; #121
+- [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
+
+### ECoreNetto.HandleBars
+
+- [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
+
+### ECoreNetto.Reporting
+
+- [Update] visit the sub packages iteratively in `ModelInspector`. The result is unchanged; #122
+- [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
+
+### ECoreNetto.Tools
+
+- [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
+
+## [9.0.1] - 2026-12-17
+
+### ECoreNetto.HandleBars [9.0.1]
+
+- [Security] override the transitive System.Private.Uri to 4.3.2 (CVE-2019-0657, CVE-2019-0981); fixes #114
+
+### ECoreNetto.Reporting [9.0.1]
+
+- [Update] depends on ECoreNetto.HandleBars 9.0.1 (System.Private.Uri 4.3.2); #114
+
+### ECoreNetto.Tools [9.0.1]
+
+- [Update] depends on ECoreNetto.Reporting 9.0.1; ECoreNetto.Tools.exe with build provenance attestation; #114
+
+## [9.0.0] - 2026-07-06
+
+### ECoreNetto [9.0.0]
+
+- [Add] tests for ContainmentUpdater and EcoreObjectFactory; fix EEnumLiteral removal and EStringToStringMapEntry; fixes #52
+- [Update] enable nullable reference types solution-wide; resolve all nullable warnings; fixes #49
+- [Fix] harden ECore XML parsing against XXE (prohibit DTDs, null XmlResolver); #29
+- [Fix] Guard unsafe casts on GetEObject(...) results; fixes #32
+- [Feature] Populate Resource.Errors with diagnostics during parse; fixes #35
+- [Fix] validate attribute values before parsing; fixes #37
+- [Feature] implement Resource.GetURIFragment as the inverse of GetEObject; fixes #76
+- [Feature] implement EObject.EClass() (return the meta class); fixes #10
+- [Feature] add error handling around parse/load; fixes #36
+- [Fix] honor loadOnDemand in ResourceSet.Resource; fixes #39
+- [Fix] resolve cross-file .ecore references when file name differs from package name; fixes #79
+- [Fix] guarantee Resource.GetEObject terminates on unresolvable fragments; fixes #80
+- [Fix] remove static TopPackageName and harden URI-based reference handling; fixes #31
+- [Fix] populate Resource.Contents on load and dedup ResourceSet.CreateResource; fixes #82, fixes #84
+- [Fix] resolve built-in Ecore types by exact key; fixes #83
+- [Fix] disambiguate duplicate ENamedElement identifiers so overloaded EOperations load; fixes #96
+- [Feature] read Ecore generics and operation exceptions; fixes #97
+- [Fix] resolve references into the XMLType namespace; fixes #98
+- [Feature] read eKeys/instanceTypeName/literal/annotation references and unwrap xmi:XMI; fixes #99
+- [Feature] resolve positional @feature.index and bare xmi:id URI fragments; fixes #106
+- [Feature] Bring the HTML report generator to parity with uml4net; fixes #112
+
+### ECoreNetto.Extensions [9.0.0]
+
+- [Fix] add guard/null checks in HandleBars helpers and extensions; correct NameEqualsEnclosingType arity; fixes #45
+- [Update] enable nullable reference types solution-wide; resolve all nullable warnings; fixes #49
+- [Feature] Bring the HTML report generator to parity with uml4net; fixes #112
+
+### ECoreNetto.HandleBars [9.0.0]
+
+- [Fix] add guard/null checks in HandleBars helpers and extensions; correct NameEqualsEnclosingType arity; fixes #45
+- [Feature] Bring the HTML report generator to parity with uml4net; fixes #112
+
+### ECoreNetto.Reporting [9.0.0]
+
+- [Update] enable nullable reference types solution-wide; resolve all nullable warnings; fixes #49
+- [Fix] write Excel info-sheet ns-uri to its own row so ns-prefix is not overwritten; fixes #30
+- [Feature] Consolidate duplicated ResourceLoader into shared Reporting implementation; fixes #44
+- [Fix] Resolve cross-file .ecore references when file name differs from package name; fixes #79
+- [Feature] Bring the HTML report generator to parity with uml4net; fixes #112
+
+### ECoreNetto.Tools [9.0.0]
+
+- [Update] enable nullable reference types solution-wide; resolve all nullable warnings; fixes #49
+- [Fix] correct copy-paste XML-doc errors in report commands/generators; rename generatedHtml; fixes #43
+- [Make] ReportHandler properly async and testable; fixes #41
+- [Fix] make VersionChecker URL/timeout configurable, improve logging, and parse tags safely; fixes #33
+- [Feature] Bring the HTML report generator to parity with uml4net; fixes #112
+- [Feature] Generate a single combined report across multiple .ecore files; #113
+
+[Unreleased]: https://github.com/STARIONGROUP/EcoreNetto/compare/9.0.1...development
+[9.0.1]: https://github.com/STARIONGROUP/EcoreNetto/compare/9.0.0...9.0.1
+[9.0.0]: https://github.com/STARIONGROUP/EcoreNetto/compare/8.0.1...9.0.0

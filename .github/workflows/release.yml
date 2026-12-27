@@ -14,8 +14,10 @@ name: Nuget-Release
 # SBOM; when ECoreNetto.Tools is released, also a standalone ECoreNetto.Tools.exe with its build
 # provenance attestation and THIRD-PARTY-NOTICES.txt.
 #
-# The release notes are each released package's <PackageReleaseNotes>. Run the workflow with dry_run
-# to see the check and the release notes without committing, packing or publishing anything.
+# The release notes are the section of the release in CHANGELOG.md. Run the workflow with dry_run to
+# see the check and the release notes without committing, packing or publishing anything.
+#
+# The .NET tools that the workflow uses are listed with their version in .config/dotnet-tools.json.
 
 on:
   workflow_dispatch:
@@ -124,7 +126,7 @@ jobs:
                 echo "::warning file=${csproj}::${id} is released as ${version}, the release is ${VERSION}."
               fi
             elif [ -n "$last" ] && ! git diff --quiet "$last" HEAD -- "$(dirname "$csproj")"; then
-              echo "::error file=${csproj}::${id} changed since ${last}, but its <Version> ${version} is already on nuget.org. Raise <Version> and update <PackageReleaseNotes> in ${csproj}."
+              echo "::error file=${csproj}::${id} changed since ${last}, but its <Version> ${version} is already on nuget.org. Raise <Version> in ${csproj} and add the version to the release in CHANGELOG.md."
               fail=1
             else
               echo "${id} ${version}: unchanged, already on nuget.org, not released"
@@ -145,6 +147,11 @@ jobs:
             echo "RELEASE_TOOLS=false" >> "$GITHUB_ENV"
           fi
 
+          # The notes of the released packages only, from the section of this release in CHANGELOG.md
+          if [ -s "$packages" ] && ! bash .github/scripts/build-release-notes.sh "$VERSION" "$packages" > RELEASE_NOTES.md; then
+            fail=1
+          fi
+
           exit "$fail"
 
       - name: Update CITATION.cff (version + date)
@@ -157,40 +164,12 @@ jobs:
           sed -i "s/^  version:.*/  version: \"${VERSION}\"/" CITATION.cff
           sed -i "s/^  date-released:.*/  date-released: \"${DATE}\"/" CITATION.cff
 
-      - name: Install xmlstarlet (for parsing csproj)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xmlstarlet
+      - name: Show the release notes
+        run: cat RELEASE_NOTES.md
 
-      # The <PackageReleaseNotes> of the released packages only
-      - name: Build RELEASE_NOTES.md from PackageReleaseNotes
-        run: |
-          set -euo pipefail
-          echo "The following items have been fixed in this release:" > RELEASE_NOTES.md
-          echo "" >> RELEASE_NOTES.md
-
-          while IFS=$'\t' read -r csproj pkg_id pkg_version; do
-            # Multiline PackageReleaseNotes
-            notes="$(xmlstarlet sel -t -v '(//Project/PropertyGroup/PackageReleaseNotes)[1]' "$csproj" 2>/dev/null || true)"
-            notes="$(printf "%s" "$notes" | sed -e 's/\r$//')"
-
-            if [ -n "$notes" ]; then
-              printf "**%s [%s]**\n" "$pkg_id" "$pkg_version" >> RELEASE_NOTES.md
-              while IFS= read -r line; do
-                trimmed="$(printf "%s" "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-                if [ -n "$trimmed" ]; then
-                  cleaned="$(printf "%s" "$trimmed" | sed 's/^- \{0,1\}//')"
-                  printf "  - %s\n" "$cleaned" >> RELEASE_NOTES.md
-                fi
-              done <<< "$notes"
-              echo "" >> RELEASE_NOTES.md
-            else
-              echo "::warning file=${csproj}::${pkg_id} has no <PackageReleaseNotes>."
-            fi
-          done < "${RUNNER_TEMP}/release-packages.tsv"
-
-          echo "----- RELEASE_NOTES.md -----"
-          cat RELEASE_NOTES.md
+      # On a dry run too, so that a problem with the tool manifest is found in a rehearsal
+      - name: Restore the .NET tools
+        run: dotnet tool restore
 
       - name: Upload the rendered release (dry run)
         if: ${{ inputs.dry_run }}
@@ -240,11 +219,10 @@ jobs:
         if: ${{ !inputs.dry_run }}
         run: |
           set -euo pipefail
-          dotnet tool install --global CycloneDX --version 6.3.2
           cut -f1 "${RUNNER_TEMP}/release-packages.tsv" \
-            | jq -R . | jq -s '{solution: {path: "EcoreNetto.sln", projects: .}}' > EcoreNetto.packages.slnf
+            | jq -R . | jq -s '{solution: {path: "EcoreNetto.slnx", projects: .}}' > EcoreNetto.packages.slnf
           jq -r '.solution.projects[]' EcoreNetto.packages.slnf
-          dotnet-CycloneDX EcoreNetto.packages.slnf \
+          dotnet tool run dotnet-CycloneDX EcoreNetto.packages.slnf \
             --output ReleaseBuilds \
             --filename "EcoreNetto.${VERSION}.cdx.json" \
             --output-format Json \
@@ -287,10 +265,7 @@ jobs:
           # The self-contained, single-file ECoreNetto.Tools.exe bundles every transitive
           # dependency's bytes, so their attribution and license notices are redistributed
           # alongside it. Generate them from the ECoreNetto.Tools transitive dependency closure.
-          dotnet tool install --global nuget-license
-          export PATH="$PATH:$HOME/.dotnet/tools"
-
-          nuget-license \
+          dotnet tool run nuget-license \
             --input ECoreNetto.Tools/ECoreNetto.Tools.csproj \
             --include-transitive \
             --output Markdown \

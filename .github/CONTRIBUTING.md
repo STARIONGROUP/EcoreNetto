@@ -58,7 +58,7 @@ And remember; **A pull-request with tests is a pull-request that's likely to be 
 
 Before you send a pull request, please build the solution and run the tests locally. The same build and tests run automatically on every push and pull request (see [Code-Quality Gate](#code-quality-gate) below), so validating locally first is the quickest way to keep your pull request green.
 
-All commands below are run from the repository root and assume the solution file `EcoreNetto.sln`.
+All commands below are run from the repository root and assume the solution file `EcoreNetto.slnx`.
 
 ### Prerequisites
 
@@ -67,8 +67,8 @@ All commands below are run from the repository root and assume the solution file
 ### Building
 
 ```powershell
-dotnet restore EcoreNetto.sln
-dotnet build EcoreNetto.sln          # add -c Release for a release build
+dotnet restore EcoreNetto.slnx
+dotnet build EcoreNetto.slnx          # add -c Release for a release build
 ```
 
 ### Running the Tests
@@ -77,13 +77,13 @@ The tests are written with **NUnit 4** (with **Moq**) and live in the five `*.Te
 
 ```powershell
 # run the whole suite
-dotnet test EcoreNetto.sln
+dotnet test EcoreNetto.slnx
 
 # run a single test project
 dotnet test ECoreNetto.Tests/ECoreNetto.Tests.csproj
 
 # run a single test (or a subset) by name
-dotnet test EcoreNetto.sln --filter "FullyQualifiedName~SomeTestClass.SomeTestMethod"
+dotnet test EcoreNetto.slnx --filter "FullyQualifiedName~SomeTestClass.SomeTestMethod"
 ```
 
 ### Collecting Code Coverage Locally
@@ -91,7 +91,7 @@ dotnet test EcoreNetto.sln --filter "FullyQualifiedName~SomeTestClass.SomeTestMe
 Coverage is collected with **coverlet**. The most convenient option mirrors what CI runs and produces a Cobertura report:
 
 ```powershell
-dotnet test EcoreNetto.sln --collect:"XPlat Code Coverage"
+dotnet test EcoreNetto.slnx --collect:"XPlat Code Coverage"
 ```
 
 This writes a `coverage.cobertura.xml` file under each test project's `TestResults/<guid>/` folder.
@@ -99,17 +99,21 @@ This writes a `coverage.cobertura.xml` file under each test project's `TestResul
 The repository also ships a `coverlet.runsettings` at the root that emits the OpenCover format, which some tools expect:
 
 ```powershell
-dotnet test EcoreNetto.sln --settings coverlet.runsettings
+dotnet test EcoreNetto.slnx --settings coverlet.runsettings
 ```
 
 Optionally, turn the coverage data into a browsable HTML report using the same ReportGenerator tool that CI uses:
 
 ```powershell
-dotnet tool install --global dotnet-reportgenerator-globaltool
-reportgenerator -reports:**/coverage.cobertura.xml -targetdir:CoverageReport -reporttypes:Html
+dotnet tool restore
+dotnet reportgenerator -reports:**/coverage.cobertura.xml -targetdir:CoverageReport -reporttypes:Html
 ```
 
 Then open `CoverageReport/index.html` in a browser.
+
+### .NET Tools
+
+The .NET tools that the workflows and these instructions use are listed with a fixed version in `.config/dotnet-tools.json`. Install them with `dotnet tool restore`. Dependabot does not open pull requests for them; to update one, run `dotnet tool update <package id>` and commit the changed file.
 
 ### Code-Quality Gate
 
@@ -120,6 +124,18 @@ Every push and pull request triggers the `.github/workflows/CodeQuality.yml` wor
 - posts a code-coverage summary as a comment on the pull request.
 
 The SonarCloud check is required and must pass before a pull request can be merged. Please make sure your change keeps the tests green and does not regress code coverage. You do **not** need to run SonarCloud locally — building and running the tests with coverage (as described above) is enough to anticipate the gate.
+
+## Changelog
+
+When your change affects one of the packages, add a line to `CHANGELOG.md` under `## [Unreleased]`, below the heading of that package (add the heading when it isn't there yet):
+
+```markdown
+### ECoreNetto
+
+- [Fix] a short description of the change for the users of the package; fixes #123
+```
+
+Start the line with `[Add]`, `[Update]`, `[Fix]`, `[Remove]` or `[Security]`, and end it with the number of the issue or pull request. Do not change the `<Version>` of a package: the maintainers do that at a release.
 
 ## Style Guidelines
 
@@ -146,6 +162,6 @@ The SonarCloud check is required and must pass before a pull request can be merg
 // ------------------------------------------------------------------------------------------------
 ```
 
-> If you use **ReSharper** or **Rider**, the repository ships an `EcoreNetto.sln.DotSettings` file that is applied automatically when you open the solution. It covers many of the guidelines above — such as `this.` qualification, placing `using` statements inside the namespace, naming rules, and the short-form SPDX copyright file header. There may be some style guidelines which are not covered by the file, so please pay attention to the style of existing code.
+> If you use **ReSharper** or **Rider**, the repository ships an `EcoreNetto.slnx.DotSettings` file that is applied automatically when you open the solution. It covers many of the guidelines above — such as `this.` qualification, placing `using` statements inside the namespace, naming rules, and the short-form SPDX copyright file header. There may be some style guidelines which are not covered by the file, so please pay attention to the style of existing code.
 >
 > If you do not use ReSharper or Rider, note that the repository does not currently provide an `.editorconfig`; please follow the guidelines above manually and match the style of the surrounding code.

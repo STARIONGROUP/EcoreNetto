@@ -9,9 +9,6 @@
         <PackageId>ECoreNetto.Reporting</PackageId>
         <AssemblyTitle>EcoreNetto.Reporting</AssemblyTitle>
         <PackageTags>Ecore HandleBars Reporting modeltopia</PackageTags>
-        <PackageReleaseNotes>
-            [Update] depends on ECoreNetto.HandleBars 9.0.1 (System.Private.Uri 4.3.2); #114
-        </PackageReleaseNotes>
     </PropertyGroup>
 
     <ItemGroup>

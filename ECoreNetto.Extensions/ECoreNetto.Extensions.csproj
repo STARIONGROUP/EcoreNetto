@@ -9,11 +9,6 @@
         <PackageId>ECoreNetto.Extensions</PackageId>
         <AssemblyTitle>EcoreNetto.Extensions</AssemblyTitle>
         <PackageTags>Ecore modeltopia</PackageTags>
-        <PackageReleaseNotes>
-            [Fix] add guard/null checks in HandleBars helpers and extensions; correct NameEqualsEnclosingType arity; fxies #45
-            [Update] enable nullable reference types solution-wide; resolve all nullable warnings; fixes #49
-            [Feature] Bring the HTML report generator to parity with uml4net; fixes #112
-        </PackageReleaseNotes>
     </PropertyGroup>
 
     <ItemGroup>

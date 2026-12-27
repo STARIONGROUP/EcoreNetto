@@ -1,0 +1,36 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitattributes" />
+    <File Path=".github/CONTRIBUTING.md" />
+    <File Path=".github/ISSUE_TEMPLATE/bug_or_feature.md" />
+    <File Path=".github/PULL_REQUEST_TEMPLATE.md" />
+    <File Path=".gitignore" />
+    <File Path="CHANGELOG.md" />
+    <File Path="CODE_OF_CONDUCT.md" />
+    <File Path="LICENSE" />
+    <File Path="NOTICE" />
+    <File Path="Nuget.Config" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/Solution Items/TestData/">
+    <File Path="TestData/ecore.ecore" />
+    <File Path="TestData/recipe.ecore" />
+    <File Path="TestData/wizardEcore.ecore" />
+  </Folder>
+  <Folder Name="/Solution Items/workflows/">
+    <File Path=".github/workflows/codeql-analysis.yml" />
+    <File Path=".github/workflows/CodeQuality.yml" />
+    <File Path=".github/workflows/nuget-reference-check.yml" />
+    <File Path=".github/workflows/release.yml" />
+  </Folder>
+  <Project Path="ECoreNetto.Extensions.Tests/ECoreNetto.Extensions.Tests.csproj" />
+  <Project Path="ECoreNetto.Extensions/ECoreNetto.Extensions.csproj" />
+  <Project Path="ECoreNetto.HandleBars.Tests/ECoreNetto.HandleBars.Tests.csproj" />
+  <Project Path="ECoreNetto.HandleBars/ECoreNetto.HandleBars.csproj" />
+  <Project Path="ECoreNetto.Reporting.Tests/ECoreNetto.Reporting.Tests.csproj" />
+  <Project Path="ECoreNetto.Reporting/ECoreNetto.Reporting.csproj" />
+  <Project Path="ECoreNetto.Tests/ECoreNetto.Tests.csproj" />
+  <Project Path="ECoreNetto.Tools.Tests/ECoreNetto.Tools.Tests.csproj" />
+  <Project Path="ECoreNetto.Tools/ECoreNetto.Tools.csproj" />
+  <Project Path="ECoreNetto/ECoreNetto.csproj" />
+</Solution>

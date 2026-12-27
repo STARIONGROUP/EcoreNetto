@@ -13,9 +13,6 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <ApplicationIcon>icon.ico</ApplicationIcon>
         <PackageTags>Ecore HandleBars Reporting modeltopia</PackageTags>
-        <PackageReleaseNotes>
-            [Update] depends on ECoreNetto.Reporting 9.0.1; ECoreNetto.Tools.exe with build provenance attestation; #114
-        </PackageReleaseNotes>
     </PropertyGroup>
 
     <ItemGroup>
