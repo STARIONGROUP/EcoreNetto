@@ -173,8 +173,13 @@ namespace ECoreNetto.Extensions
         /// The subject <see cref="EClass"/> for which the type hierarchy (chain of super classes) needs to be computed
         /// </param>
         /// <returns>
-        /// An <see cref="IEnumerable{EClass}"/> that contains the chain of superclasses
+        /// An <see cref="IEnumerable{EClass}"/> that contains the chain of superclasses, depth first and in the order of
+        /// <see cref="EClass.ESuperTypes"/>
         /// </returns>
+        /// <remarks>
+        /// Each super class is returned once, at its first position, also when it is inherited through more than one path.
+        /// The <paramref name="class"/> itself is never returned, also not when the super types are circular.
+        /// </remarks>
         public static IEnumerable<EClass> QueryTypeHierarchy(this EClass @class)
         {
             if (@class == null)
@@ -183,12 +188,25 @@ namespace ECoreNetto.Extensions
             }
 
             var result = new List<EClass>();
+            var visitedClasses = new HashSet<EClass> { @class };
+            var classesToVisit = new Stack<EClass>(Enumerable.Reverse(@class.ESuperTypes));
 
-            foreach (var superType in @class.ESuperTypes)
+            while (classesToVisit.Count > 0)
             {
+                var superType = classesToVisit.Pop();
+
+                if (!visitedClasses.Add(superType))
+                {
+                    continue;
+                }
+
                 result.Add(superType);
 
-                result.AddRange(superType.QueryTypeHierarchy());
+                // pushed in reverse, so that the first super type is visited first
+                foreach (var nextSuperType in Enumerable.Reverse(superType.ESuperTypes))
+                {
+                    classesToVisit.Push(nextSuperType);
+                }
             }
 
             return result;

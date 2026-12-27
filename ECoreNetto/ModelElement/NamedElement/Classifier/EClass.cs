@@ -127,18 +127,20 @@ namespace ECoreNetto
         /// Gets all <see cref="EStructuralFeature"/> from this <see cref="EClass"/> and all its <see cref="ESuperTypes"/>
         /// </summary>
         /// <remarks>
-        /// There might be duplicates depending on the model
+        /// Each feature is returned once, but features of different classes can have the same name. The features of the
+        /// <see cref="EClass"/> itself come first, followed by those of each super type, depth first and in the order of
+        /// <see cref="ESuperTypes"/>. Each class is visited once, also when the super types are circular.
         /// </remarks>
         public IEnumerable<EStructuralFeature> AllEStructuralFeatures
         {
-            get { return this.EStructuralFeatures.Union(this.ESuperTypes.SelectMany(x => x.AllEStructuralFeatures)) ; }
+            get { return this.QuerySelfAndAllSuperTypes().SelectMany(x => x.EStructuralFeatures); }
         }
 
         /// <summary>
         /// Gets all <see cref="EStructuralFeature"/> from this <see cref="EClass"/> and all its <see cref="ESuperTypes"/> ordered by name
         /// </summary>
         /// <remarks>
-        /// There might be duplicates depending on the model
+        /// Each feature is returned once, but features of different classes can have the same name
         /// </remarks>
         public IEnumerable<EStructuralFeature> AllEStructuralFeaturesOrderByName
         {
@@ -149,7 +151,7 @@ namespace ECoreNetto
         /// Gets all <see cref="EStructuralFeature"/> from this <see cref="EClass"/> and all its <see cref="ESuperTypes"/> that are marked as interfaces
         /// </summary>
         /// <remarks>
-        /// There might be duplicates depending on the model
+        /// Each feature is returned once, but features of different classes can have the same name
         /// </remarks>
         public IEnumerable<EStructuralFeature> InterfaceAndOwnStructuralFeatures
         {
@@ -248,6 +250,41 @@ namespace ECoreNetto
                 var genericSuperType = new EGenericType(this.EResource, this.loggerFactory);
                 this.EGenericSuperTypes.Add(genericSuperType);
                 genericSuperType.ReadXml(reader);
+            }
+        }
+
+        /// <summary>
+        /// Queries this <see cref="EClass"/> and all its direct and indirect super types, depth first and in the order
+        /// of <see cref="ESuperTypes"/>
+        /// </summary>
+        /// <remarks>
+        /// Each class is returned once, at its first position, also when the super types are circular
+        /// </remarks>
+        /// <returns>
+        /// An <see cref="IEnumerable{EClass}"/> that starts with this <see cref="EClass"/>
+        /// </returns>
+        private IEnumerable<EClass> QuerySelfAndAllSuperTypes()
+        {
+            var visitedClasses = new HashSet<EClass>();
+            var classesToVisit = new Stack<EClass>();
+            classesToVisit.Push(this);
+
+            while (classesToVisit.Count > 0)
+            {
+                var eClass = classesToVisit.Pop();
+
+                if (!visitedClasses.Add(eClass))
+                {
+                    continue;
+                }
+
+                yield return eClass;
+
+                // pushed in reverse, so that the first super type is visited first
+                for (var index = eClass.ESuperTypes.Count - 1; index >= 0; index--)
+                {
+                    classesToVisit.Push(eClass.ESuperTypes[index]);
+                }
             }
         }
     }
