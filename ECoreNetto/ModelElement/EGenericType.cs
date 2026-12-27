@@ -10,6 +10,7 @@
 namespace ECoreNetto
 {
     using System;
+    using System.Runtime.CompilerServices;
     using System.Xml;
 
     using Microsoft.Extensions.Logging;
@@ -123,8 +124,13 @@ namespace ECoreNetto
         /// <summary>
         /// Resolve the cross-references of this generic type and propagate to its nested generic types.
         /// </summary>
+        /// <exception cref="InsufficientExecutionStackException">
+        /// If the elements are nested too deeply for the stack of the current thread.
+        /// </exception>
         internal override void SetProperties()
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+
             this.logger.LogTrace("setting properties of EGenericType");
 
             if (this.Attributes.TryGetValue("eClassifier", out var output))

@@ -67,6 +67,12 @@ namespace ECoreNetto.Resource
         public List<Resource> Resources { get; private set; }
 
         /// <summary>
+        /// Gets the resources whose load has started, in that order, since the start of the outermost load that is in progress. It is
+        /// empty when nothing is being loaded.
+        /// </summary>
+        internal List<Resource> ResourcesInCurrentLoad { get; } = new List<Resource>();
+
+        /// <summary>
         /// Creates a new resource, of the appropriate type, and returns it.
         /// </summary>
         /// <param name="uri">
@@ -142,8 +148,9 @@ namespace ECoreNetto.Resource
         /// the URI to resolve.
         /// </param>
         /// <param name="loadOnDemand">
-        /// whether to create and load the resource, if it doesn't already exist. The resource is only
-        /// demand-loaded when the <paramref name="uri"/> points at a file that exists on disk.
+        /// whether to create and load the resource, if it doesn't already exist, and to load an existing resource that isn't loaded,
+        /// for example after a failed load. The resource is only demand-loaded when the <paramref name="uri"/> points at a file that
+        /// exists on disk.
         /// </param>
         /// <returns>
         /// the resource resolved by the URI, or null if there isn't one, and it's not being demand loaded.
@@ -159,6 +166,11 @@ namespace ECoreNetto.Resource
             {
                 if (resource.URI.AbsoluteUri == uri.AbsoluteUri)
                 {
+                    if (loadOnDemand && resource.IsLoadRequired && File.Exists(uri.LocalPath))
+                    {
+                        resource.Load(null);
+                    }
+
                     return resource;
                 }
             }

@@ -95,7 +95,7 @@ namespace ECoreNetto
         /// </summary>
         internal override void SetProperties()
         {
-            this.logger.LogTrace("setting properties of EReference {0}:{1}", this.Identifier, this.Name);
+            this.logger.LogTrace("setting properties of EReference {0}:{1}", this.LogIdentifier, this.Name);
 
             base.SetProperties();
 

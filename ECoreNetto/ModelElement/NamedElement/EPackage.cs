@@ -14,6 +14,8 @@ namespace ECoreNetto
     using System.Linq;
     using System.Xml;
 
+    using ECoreNetto.Utils;
+
     using Microsoft.Extensions.Logging;
     using Microsoft.Extensions.Logging.Abstractions;
 
@@ -51,6 +53,12 @@ namespace ECoreNetto
         /// The XSI type.
         /// </summary>
         private const string XsiType = "xsi:type";
+
+        /// <summary>
+        /// The path that consists of the names of the super packages and of this <see cref="EPackage"/>, or null when this
+        /// <see cref="EPackage"/> is not read from a file
+        /// </summary>
+        private IdentifierKey? packagePath;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="EPackage"/> class
@@ -109,7 +117,7 @@ namespace ECoreNetto
         /// </summary>
         internal override void SetProperties()
         {
-            this.logger.LogTrace("setting properties of EPackage {0}:{1}", this.Identifier, this.Name);
+            this.logger.LogTrace("setting properties of EPackage {0}:{1}", this.LogIdentifier, this.Name);
 
             base.SetProperties();
 
@@ -137,7 +145,7 @@ namespace ECoreNetto
                 throw new ArgumentNullException(nameof(reader));
             }
 
-            this.logger.LogTrace("deserializing child nodes of EPackage {0}:{1}", this.Identifier, this.Name);
+            this.logger.LogTrace("deserializing child nodes of EPackage {0}:{1}", this.LogIdentifier, this.Name);
 
             base.DeserializeChildNode(reader);
 
@@ -201,6 +209,33 @@ namespace ECoreNetto
             packageHierarchy.Reverse();
 
             return string.Join("/", packageHierarchy);
+        }
+
+        /// <summary>
+        /// Builds the <see cref="IdentifierKey"/> while this element is read. Its text is the same as that of <see cref="BuildIdentifier"/>
+        /// </summary>
+        /// <returns>
+        /// The <see cref="IdentifierKey"/>
+        /// </returns>
+        internal override IdentifierKey BuildIdentifierKey()
+        {
+            // the path has the names of the super packages, without the suffix that a duplicate name gets in the identifier
+            if (this.ESuperPackage == null)
+            {
+                this.packagePath = $"{this.QueryResourceSegment()}#/";
+            }
+            else
+            {
+                this.packagePath = (this.ESuperPackage.packagePath ?? this.ESuperPackage.BuildIdentifier()).Append(this.Name);
+            }
+
+            // packages with the same path share one key, so that comparing the keys of their content stops at the shared part
+            if (this.EResource.Cache.TryGetValue(this.packagePath, out var registeredElement))
+            {
+                this.packagePath = ((ENamedElement)registeredElement).QueryIdentifierKey();
+            }
+
+            return this.packagePath;
         }
     }
 }

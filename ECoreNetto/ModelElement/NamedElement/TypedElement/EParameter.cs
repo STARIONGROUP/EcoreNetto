@@ -9,6 +9,8 @@
 
 namespace ECoreNetto
 {
+    using ECoreNetto.Utils;
+
     using Microsoft.Extensions.Logging;
 
     /// <summary>
@@ -43,6 +45,17 @@ namespace ECoreNetto
         protected override string BuildIdentifier()
         {
             return $"{this.EOperation.Identifier}/{this.Name}";
+        }
+
+        /// <summary>
+        /// Builds the <see cref="IdentifierKey"/> while this element is read. Its text is the same as that of <see cref="BuildIdentifier"/>
+        /// </summary>
+        /// <returns>
+        /// The <see cref="IdentifierKey"/>
+        /// </returns>
+        internal override IdentifierKey BuildIdentifierKey()
+        {
+            return this.EOperation.QueryIdentifierKey().Append(this.Name);
         }
     }
 }

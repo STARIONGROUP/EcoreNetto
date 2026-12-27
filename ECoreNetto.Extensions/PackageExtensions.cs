@@ -11,6 +11,7 @@ namespace ECoreNetto.Extensions
 {
     using System.Collections.Generic;
     using System.Collections.ObjectModel;
+    using System.Linq;
 
     /// <summary>
     /// Extension methods for <see cref="PackageExtensions"/> class
@@ -26,7 +27,8 @@ namespace ECoreNetto.Extensions
         /// </param>
         /// <returns>
         /// A  ReadOnlyCollection of all the <see cref="EPackage"/>s that are contained
-        /// recursively by the root <see cref="EPackage"/>
+        /// recursively by the root <see cref="EPackage"/>, starting with the root itself, depth first and in the
+        /// order of <see cref="EPackage.ESubPackages"/>
         /// </returns>
         public static ReadOnlyCollection<EPackage> QueryPackages(this EPackage root)
         {
@@ -37,13 +39,19 @@ namespace ECoreNetto.Extensions
                 return result.AsReadOnly();
             }
 
-            result.Add(root);
+            var packagesToVisit = new Stack<EPackage>();
+            packagesToVisit.Push(root);
 
-            if (root.ESubPackages != null)
+            while (packagesToVisit.Count > 0)
             {
-                foreach (var subPackage in root.ESubPackages)
+                var package = packagesToVisit.Pop();
+
+                result.Add(package);
+
+                // pushed in reverse, so that the first sub package is visited first
+                foreach (var subPackage in Enumerable.Reverse(package.ESubPackages))
                 {
-                    result.AddRange(subPackage.QueryPackages());
+                    packagesToVisit.Push(subPackage);
                 }
             }
 

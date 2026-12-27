@@ -12,6 +12,8 @@ namespace ECoreNetto
     using System;
     using System.Xml;
 
+    using ECoreNetto.Utils;
+
     using Microsoft.Extensions.Logging;
     using Microsoft.Extensions.Logging.Abstractions;
 
@@ -83,7 +85,7 @@ namespace ECoreNetto
         /// </summary>
         internal override void SetProperties()
         {
-            this.logger.LogTrace("setting properties of ETypeParameter {0}:{1}", this.Identifier, this.Name);
+            this.logger.LogTrace("setting properties of ETypeParameter {0}:{1}", this.LogIdentifier, this.Name);
 
             base.SetProperties();
 
@@ -102,6 +104,17 @@ namespace ECoreNetto
         protected override string BuildIdentifier()
         {
             return $"{this.EContainer!.Identifier}/{this.Name}";
+        }
+
+        /// <summary>
+        /// Builds the <see cref="IdentifierKey"/> while this element is read. Its text is the same as that of <see cref="BuildIdentifier"/>
+        /// </summary>
+        /// <returns>
+        /// The <see cref="IdentifierKey"/>
+        /// </returns>
+        internal override IdentifierKey BuildIdentifierKey()
+        {
+            return ((ENamedElement)this.EContainer!).QueryIdentifierKey().Append(this.Name);
         }
     }
 }

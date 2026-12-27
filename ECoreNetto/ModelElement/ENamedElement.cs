@@ -12,6 +12,8 @@ namespace ECoreNetto
     using System;
     using System.Xml;
 
+    using ECoreNetto.Utils;
+
     using Microsoft.Extensions.Logging;
 
     /// <summary>
@@ -23,6 +25,12 @@ namespace ECoreNetto
         /// Backing field for <see cref="Identifier"/>
         /// </summary>
         private string? identifier;
+
+        /// <summary>
+        /// The key under which this <see cref="ENamedElement"/> is registered in its <see cref="EObject.EResource"/>, or null when
+        /// it is not read from a file
+        /// </summary>
+        private IdentifierKey? identifierKey;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ENamedElement"/> class
@@ -49,6 +57,11 @@ namespace ECoreNetto
         {
             get
             {
+                if (this.identifierKey != null)
+                {
+                    return this.identifierKey.ToString();
+                }
+
                 if (string.IsNullOrWhiteSpace(this.identifier))
                 {
                     this.identifier = this.BuildIdentifier();
@@ -57,6 +70,11 @@ namespace ECoreNetto
                 return this.identifier!;
             }
         }
+
+        /// <summary>
+        /// Gets the identifier as an object that only creates its text when it is written to a log
+        /// </summary>
+        internal override object? LogIdentifier => (object?)this.identifierKey ?? this.Identifier;
 
         /// <summary>
         /// Process the current node and its children of the current <see cref="XmlNode"/>
@@ -76,16 +94,24 @@ namespace ECoreNetto
             // first occurrence keeps its identifier; a subsequent sibling that would collide gets a '.N'
             // suffix (e.g. two overloaded operations -> '.../getX' and '.../getX.1'). Ecore permits
             // same-named EOperations, so an unguarded Dictionary.Add would throw and abort the load.
-            var baseIdentifier = this.BuildIdentifier();
+            var baseIdentifier = this.BuildIdentifierKey();
             var uniqueIdentifier = baseIdentifier;
-            var duplicateCount = 0;
+
+            // the preceding suffixes are in use already, so the search continues after the last one
+            this.EResource.DuplicateCounts.TryGetValue(baseIdentifier, out var duplicateCount);
+
             while (this.EResource.Cache.ContainsKey(uniqueIdentifier))
             {
                 duplicateCount++;
-                uniqueIdentifier = $"{baseIdentifier}.{duplicateCount}";
+                uniqueIdentifier = baseIdentifier.WithSuffix($".{duplicateCount}");
             }
 
-            this.identifier = uniqueIdentifier;
+            if (duplicateCount > 0)
+            {
+                this.EResource.DuplicateCounts[baseIdentifier] = duplicateCount;
+            }
+
+            this.identifierKey = uniqueIdentifier;
             this.EResource.Cache.Add(uniqueIdentifier, this);
 
             base.ReadXml(element);
@@ -98,6 +124,28 @@ namespace ECoreNetto
         /// The identifier
         /// </returns>
         protected abstract string BuildIdentifier();
+
+        /// <summary>
+        /// Builds the <see cref="IdentifierKey"/> while this element is read. Its text is the same as that of <see cref="BuildIdentifier"/>
+        /// </summary>
+        /// <returns>
+        /// The <see cref="IdentifierKey"/>
+        /// </returns>
+        internal virtual IdentifierKey BuildIdentifierKey()
+        {
+            return this.BuildIdentifier();
+        }
+
+        /// <summary>
+        /// Queries the <see cref="IdentifierKey"/> of this <see cref="ENamedElement"/>
+        /// </summary>
+        /// <returns>
+        /// The <see cref="IdentifierKey"/>, also when this <see cref="ENamedElement"/> is not read from a file
+        /// </returns>
+        internal IdentifierKey QueryIdentifierKey()
+        {
+            return this.identifierKey ?? this.Identifier;
+        }
 
         /// <summary>
         /// Set the <see cref="Name"/> of this <see cref="ENamedElement"/>

@@ -166,7 +166,7 @@ namespace ECoreNetto
         /// </summary>
         internal override void SetProperties()
         {
-            this.logger.LogTrace("setting properties of EClass {0}:{1}", this.Identifier, this.Name);
+            this.logger.LogTrace("setting properties of EClass {0}:{1}", this.LogIdentifier, this.Name);
 
             base.SetProperties();
 
@@ -212,7 +212,7 @@ namespace ECoreNetto
                 throw new ArgumentNullException(nameof(reader));
             }
 
-            this.logger.LogTrace("deserializing child nodes of EClass {0}:{1}", this.Identifier, this.Name);
+            this.logger.LogTrace("deserializing child nodes of EClass {0}:{1}", this.LogIdentifier, this.Name);
 
             base.DeserializeChildNode(reader);
 

@@ -70,6 +70,10 @@ namespace ECoreNetto
         /// If the source file is not well-formed XML. A descriptive <see cref="Resource.Diagnostic"/> is recorded in
         /// <see cref="Resource.Resource.Errors"/> before the exception is re-thrown.
         /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// If the elements in the source file are nested too deeply for the stack of the current thread. A descriptive
+        /// <see cref="Resource.Diagnostic"/> is recorded in <see cref="Resource.Resource.Errors"/> before the exception is thrown.
+        /// </exception>
         internal EPackage ParseXml()
         {
             this.logger.LogDebug("start parsing Ecore file");
@@ -143,11 +147,25 @@ namespace ECoreNetto
             }
 
             var package = new EPackage(this.resource, this.loggerFactory);
-            package.ReadXml(rootElement);
 
-            foreach (var modelElement in this.resource.AllContents().ToArray())
+            try
             {
-                modelElement.SetProperties();
+                package.ReadXml(rootElement);
+
+                foreach (var modelElement in this.resource.AllContents().ToArray())
+                {
+                    modelElement.SetProperties();
+                }
+            }
+            catch (InsufficientExecutionStackException)
+            {
+                var message = $"The elements in the Ecore file '{fullPath}', or the files that refer to each other up to this file, are nested too deeply to be read on the current thread. A thread with a larger stack can read more levels.";
+
+                this.resource.AddError(message);
+                this.logger.LogError(message);
+
+                // the original exception is left out on purpose: its stack trace has thousands of identical frames
+                throw new InvalidOperationException(message);
             }
 
             this.logger.LogDebug("Ecore file parsed in {0} [ms]", sw.ElapsedMilliseconds);
