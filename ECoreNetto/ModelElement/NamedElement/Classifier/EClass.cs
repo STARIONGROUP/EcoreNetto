@@ -180,13 +180,9 @@ namespace ECoreNetto
                 this.Interface = this.ParseBoolean(EcoreInterfaceKeyword, output);
             }
 
-            if (this.Attributes.TryGetValue(EcoreSuperTypeKeyword, out output))
+            foreach (var typeName in this.QueryReferences(EcoreSuperTypeKeyword))
             {
-                var typeNames = output.Split(' ');
-                foreach (var typeName in typeNames)
-                {
-                    this.ESuperTypes.Add(this.EResource.GetEObject<EClass>(typeName));
-                }
+                this.ESuperTypes.Add(this.EResource.GetEObject<EClass>(typeName));
             }
 
             foreach (var genericSuperType in this.EGenericSuperTypes)

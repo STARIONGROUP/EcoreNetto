@@ -309,6 +309,23 @@ namespace ECoreNetto.Resource
         /// </returns>
         public EObject? GetEObject(string uriFragment)
         {
+            return this.GetEObject(uriFragment, string.Empty);
+        }
+
+        /// <summary>
+        /// Returns the resolved object for the given URI fragment.
+        /// </summary>
+        /// <param name="uriFragment">
+        /// the fragment to resolve.
+        /// </param>
+        /// <param name="alternativePrefix">
+        /// The prefix of the identifier under which the object can be registered as well, or an empty string
+        /// </param>
+        /// <returns>
+        /// The resolved object for the given fragment, or null if it can't be resolved.
+        /// </returns>
+        private EObject? GetEObject(string uriFragment, string alternativePrefix)
+        {
             this.logger.LogTrace("Getting EObject for resources {0}", uriFragment);
 
             if (string.IsNullOrWhiteSpace(uriFragment))
@@ -316,27 +333,12 @@ namespace ECoreNetto.Resource
                 throw new ArgumentException("The uri cannot be null or empty", nameof(uriFragment));
             }
 
-            if (this.Cache.TryGetValue(uriFragment, out var @object))
+            var knownObject = this.FindRegisteredObject(uriFragment, Unescape(uriFragment), alternativePrefix) ?? this.FindEcoreType(uriFragment);
+            if (knownObject != null)
             {
-                this.logger.LogTrace("EObject using uri fragment '{0}' found in cache", uriFragment);
+                this.logger.LogTrace("EObject using uri fragment '{0}' found in cache or in ECore Types", uriFragment);
 
-                return @object;
-            }
-
-            // resolve a built-in Ecore type by exact key. A reference to such a type is either a bare
-            // fragment (the type name preceded by a double slash) or the same fragment prefixed with the
-            // Ecore namespace URI. Stripping that namespace prefix lets one exact lookup cover both forms.
-            // The previous substring match mis-resolved the boolean type and threw on type names that share
-            // a prefix, for example EClass versus EClassifier, or EString versus EStringToStringMapEntry.
-            var ecoreTypeKey = uriFragment.StartsWith(EcoreNamespacePrefix, StringComparison.Ordinal)
-                ? uriFragment.Substring(EcoreNamespacePrefix.Length)
-                : uriFragment;
-
-            if (this.eCoreTypes.TryGetValue(ecoreTypeKey, out var ecoreType))
-            {
-                this.logger.LogTrace("EObject using Key: '{0}' found in ECore Types", ecoreTypeKey);
-
-                return ecoreType;
+                return knownObject;
             }
 
             // load another resource
@@ -346,9 +348,11 @@ namespace ECoreNetto.Resource
             // the file part may carry a type prefix (e.g. 'EStructuralFeature::CompositeStructure.ecore' for an
             // eOpposite reference); strip it so only the '.ecore' file name is used to locate the sibling resource.
             var filePart = uriFragments[0];
+            var typePrefix = string.Empty;
             var typePrefixIndex = filePart.LastIndexOf("::", StringComparison.Ordinal);
             if (typePrefixIndex >= 0)
             {
+                typePrefix = filePart.Substring(0, typePrefixIndex + 2);
                 filePart = filePart.Substring(typePrefixIndex + 2);
             }
 
@@ -370,6 +374,102 @@ namespace ECoreNetto.Resource
                 return localResolved;
             }
 
+            var resource = this.QueryReferencedResource(uriFragment, filePart);
+            if (resource == null)
+            {
+                return null;
+            }
+
+            // the elements of a resource are registered under the name of its file, without the folder that the reference can have
+            var identifierStart = $"{typePrefix}{Path.GetFileName(resource.URI.LocalPath)}#";
+
+            // a positional path or an xmi:id is resolved structurally within the owning resource. That owning
+            // resource is this resource itself for a same-file positional reference such as
+            // 'file.ecore#//@eClassifiers.3', which carries the file name after reference rewriting.
+            var resolved = resource.ResolveInDocumentFragment(inDocumentFragment)
+                ?? resource.FindRegisteredObject(identifierStart + inDocumentFragment, identifierStart + Unescape(inDocumentFragment), alternativePrefix);
+
+            if (resolved == null)
+            {
+                var message = $"The reference '{uriFragment}' could not be resolved in resource '{resource.URI}'.";
+                this.AddError(message);
+                this.logger.LogTrace(message);
+            }
+
+            return resolved;
+        }
+
+        /// <summary>
+        /// Finds an object of this resource by the identifier under which it is registered
+        /// </summary>
+        /// <param name="identifier">
+        /// The identifier, as it is written in the reference
+        /// </param>
+        /// <param name="unescapedIdentifier">
+        /// The identifier without escaped characters
+        /// </param>
+        /// <param name="alternativePrefix">
+        /// The prefix that the identifier can have as well, or an empty string
+        /// </param>
+        /// <returns>
+        /// The <see cref="EObject"/>, or null when it is not registered in this resource
+        /// </returns>
+        private EObject? FindRegisteredObject(string identifier, string unescapedIdentifier, string alternativePrefix)
+        {
+            if (this.Cache.TryGetValue(identifier, out var registeredObject))
+            {
+                return registeredObject;
+            }
+
+            if (unescapedIdentifier != identifier && this.Cache.TryGetValue(unescapedIdentifier, out registeredObject))
+            {
+                return registeredObject;
+            }
+
+            if (alternativePrefix.Length > 0 && this.Cache.TryGetValue(alternativePrefix + unescapedIdentifier, out registeredObject))
+            {
+                return registeredObject;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Finds a built-in Ecore type by exact key
+        /// </summary>
+        /// <param name="uriFragment">
+        /// The type name preceded by a double slash, or the same text prefixed with the Ecore namespace URI
+        /// </param>
+        /// <returns>
+        /// The built-in type, or null when there is no such type
+        /// </returns>
+        /// <remarks>
+        /// Stripping the namespace prefix lets one exact lookup cover both forms. A substring match would mix up type names that
+        /// share a prefix, for example EClass versus EClassifier, or EString versus EStringToStringMapEntry.
+        /// </remarks>
+        private EObject? FindEcoreType(string uriFragment)
+        {
+            var ecoreTypeKey = uriFragment.StartsWith(EcoreNamespacePrefix, StringComparison.Ordinal)
+                ? uriFragment.Substring(EcoreNamespacePrefix.Length)
+                : uriFragment;
+
+            return this.eCoreTypes.TryGetValue(ecoreTypeKey, out var ecoreType) ? ecoreType : null;
+        }
+
+        /// <summary>
+        /// Queries the resource that a reference points at, and loads it when that is required
+        /// </summary>
+        /// <param name="uriFragment">
+        /// The complete reference, used in the diagnostic message
+        /// </param>
+        /// <param name="filePart">
+        /// The path of the file, relative to the file of this resource
+        /// </param>
+        /// <returns>
+        /// The <see cref="Resource"/>, or null when its file does not exist. That is recorded as an error.
+        /// </returns>
+        private Resource? QueryReferencedResource(string uriFragment, string filePart)
+        {
             // resolve the file part against the current resource URI (proper URI resolution handles escaped
             // path segments and any file extension without hardcoded string manipulation). The absolute form is used,
             // because a Uri that is created from a file path would escape the escaped characters of the file part again.
@@ -402,29 +502,21 @@ namespace ECoreNetto.Resource
                 this.referencedResources.Add(resource);
             }
 
-            // a positional path or an xmi:id is resolved structurally within the owning resource. That owning
-            // resource is this resource itself for a same-file positional reference such as
-            // 'file.ecore#//@eClassifiers.3', which carries the file name after reference rewriting.
-            var withinResource = resource.ResolveInDocumentFragment(inDocumentFragment);
-            if (withinResource != null)
-            {
-                return withinResource;
-            }
+            return resource;
+        }
 
-            // the elements of a resource are registered under the name of its file, without the folder that the reference can have
-            var typePrefix = uriFragments[0].Substring(0, uriFragments[0].Length - filePart.Length);
-            var identifier = $"{typePrefix}{Path.GetFileName(resource.URI.LocalPath)}#{inDocumentFragment}";
-
-            if (resource.Cache.TryGetValue(identifier, out var element))
-            {
-                return element;
-            }
-
-            var unresolvedMessage = $"The reference '{uriFragment}' could not be resolved in resource '{resource.URI}'.";
-            this.AddError(unresolvedMessage);
-            this.logger.LogTrace(unresolvedMessage);
-
-            return null;
+        /// <summary>
+        /// Replaces the escaped characters of a reference, such as <c>%20</c>, by the characters themselves
+        /// </summary>
+        /// <param name="text">
+        /// The text of the reference
+        /// </param>
+        /// <returns>
+        /// The text without escaped characters
+        /// </returns>
+        private static string Unescape(string text)
+        {
+            return text.IndexOf('%') < 0 ? text : Uri.UnescapeDataString(text);
         }
 
         /// <summary>
@@ -445,7 +537,10 @@ namespace ECoreNetto.Resource
         /// </exception>
         public T GetEObject<T>(string uriFragment) where T : EObject
         {
-            var eObject = this.GetEObject(uriFragment);
+            // the reference to a type parameter does not tell whether it belongs to a class or to an operation
+            var alternativePrefix = typeof(T) == typeof(ETypeParameter) ? "EOperation::" : string.Empty;
+
+            var eObject = this.GetEObject(uriFragment, alternativePrefix);
 
             if (eObject is not T typedEObject)
             {

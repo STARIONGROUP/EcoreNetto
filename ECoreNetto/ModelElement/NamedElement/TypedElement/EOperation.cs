@@ -107,13 +107,9 @@ namespace ECoreNetto
 
             base.SetProperties();
 
-            if (this.Attributes.TryGetValue("eExceptions", out var output))
+            foreach (var exceptionName in this.QueryReferences("eExceptions"))
             {
-                var exceptionNames = output.Split(' ');
-                foreach (var exceptionName in exceptionNames)
-                {
-                    this.EExceptions.Add(this.EResource.GetEObject<EClassifier>(exceptionName));
-                }
+                this.EExceptions.Add(this.EResource.GetEObject<EClassifier>(exceptionName));
             }
 
             foreach (var genericException in this.EGenericExceptions)
