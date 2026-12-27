@@ -4,9 +4,11 @@
 // The text of the issue is replaced when the result changed, so that there is one issue with the current state. The issue is
 // closed when there is nothing to report.
 
-const fs = require('fs');
+const fs = require('node:fs');
 
 const issueTitle = 'NuGet Package Issues Detected';
+
+const compareText = (left, right) => left.localeCompare(right, 'en');
 
 // Combines the packages of all projects into one row per package and version
 function queryPackages(result) {
@@ -28,7 +30,7 @@ function queryPackages(result) {
     }
   }
 
-  return [...packages.keys()].sort().map(key => packages.get(key));
+  return [...packages.keys()].sort(compareText).map(key => packages.get(key));
 }
 
 function createSection(title, column, result, describe) {
@@ -38,7 +40,7 @@ function createSection(title, column, result, describe) {
     return '';
   }
 
-  const rows = packages.map(item => `| ${item.id} | ${item.resolvedVersion} | ${describe(item)} | ${[...item.projects].sort().join(', ')} |`);
+  const rows = packages.map(item => `| ${item.id} | ${item.resolvedVersion} | ${describe(item)} | ${[...item.projects].sort(compareText).join(', ')} |`);
 
   return [`#### ${title}`, '', `| Package | Version | ${column} | Projects |`, '|---|---|---|---|', ...rows, '', ''].join('\n');
 }
@@ -70,7 +72,7 @@ async function run({ github, context, core }) {
     }
   } else if (!issue) {
     await github.rest.issues.create({ ...repository, title: issueTitle, body: report, labels: ['dependencies', 'maintenance'] });
-  } else if ((issue.body ?? '').replace(/\r\n/g, '\n').trim() === report.trim()) {
+  } else if ((issue.body ?? '').replaceAll('\r\n', '\n').trim() === report.trim()) {
     core.info(`The packages in issue #${issue.number} did not change.`);
   } else {
     await github.rest.issues.update({ ...repository, issue_number: issue.number, body: report });
