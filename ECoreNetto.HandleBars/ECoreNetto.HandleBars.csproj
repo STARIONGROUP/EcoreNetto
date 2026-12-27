@@ -9,9 +9,6 @@
         <PackageId>ECoreNetto.HandleBars</PackageId>
         <AssemblyTitle>EcoreNetto.HandleBars</AssemblyTitle>
         <PackageTags>Ecore HandleBars modeltopia</PackageTags>
-        <PackageReleaseNotes>
-            [Security] override the transitive System.Private.Uri to 4.3.2 (CVE-2019-0657, CVE-2019-0981); fixes #114
-        </PackageReleaseNotes>
     </PropertyGroup>
 
     <ItemGroup>

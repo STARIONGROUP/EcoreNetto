@@ -21,16 +21,16 @@ jobs:
         dotnet-version: 10.0.x
 
     - name: Install dependencies
-      run: dotnet restore EcoreNetto.sln
+      run: dotnet restore EcoreNetto.slnx
 
     - name: Build
-      run: dotnet build EcoreNetto.sln --no-restore /p:ContinuousIntegrationBuild=true
+      run: dotnet build EcoreNetto.slnx --no-restore /p:ContinuousIntegrationBuild=true
       
     - name: Check for outdated packages
       id: outdated
       run: |
         set -e
-        dotnet list EcoreNetto.sln package --outdated --include-transitive > outdated.log
+        dotnet list EcoreNetto.slnx package --outdated --include-transitive > outdated.log
         if [ -s outdated.log ]; then
           echo "Outdated packages found"
           echo "outdated=true" >> $GITHUB_OUTPUT
@@ -43,7 +43,7 @@ jobs:
       id: deprecated
       run: |
         set -e
-        dotnet list EcoreNetto.sln package --deprecated --include-transitive > deprecated.log
+        dotnet list EcoreNetto.slnx package --deprecated --include-transitive > deprecated.log
         if [ -s deprecated.log ]; then
           echo "Deprecated packages found"
           echo "deprecated=true" >> $GITHUB_OUTPUT
@@ -56,7 +56,7 @@ jobs:
       id: vulnerable
       run: |
         set -e
-        dotnet list EcoreNetto.sln package --vulnerable --include-transitive > vulnerabilities.log
+        dotnet list EcoreNetto.slnx package --vulnerable --include-transitive > vulnerabilities.log
         if grep -q -i "\bcritical\b\|\bhigh\b\|\bmoderate\b\|\blow\b" vulnerabilities.log; then
           echo "Security Vulnerabilities found"
           echo "vulnerable=true" >> $GITHUB_OUTPUT
