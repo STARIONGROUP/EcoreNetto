@@ -140,7 +140,7 @@ jobs:
 
       - name: Post coverage comment on PR
         if: matrix.os == 'ubuntu-latest' && github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@efaaab3fd41a9c3de579aba759d2552635e590fd # v2.8.0
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
         with:
           header: code-coverage
           recreate: true
