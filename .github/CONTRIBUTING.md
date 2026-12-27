@@ -117,7 +117,7 @@ The .NET tools that the workflows and these instructions use are listed with a f
 
 ### Code-Quality Gate
 
-Every push and pull request triggers the `.github/workflows/CodeQuality.yml` workflow, which:
+Every pull request, and every push to `development` or `master`, triggers the `.github/workflows/CodeQuality.yml` workflow. A branch without a pull request is not checked; open a draft pull request to have it checked. The workflow:
 
 - builds and runs the full test suite on both Linux and Windows;
 - runs **SonarCloud** analysis (project `STARIONGROUP_EcoreNetto`, organisation `stariongroup`) — see the [SonarCloud dashboard](https://sonarcloud.io/project/overview?id=STARIONGROUP_EcoreNetto) and the badges in the [README](../README.md); and
