@@ -114,18 +114,18 @@ namespace ECoreNetto
                 this.IsResolveProxies = this.ParseBoolean("resolveProxies", output);
             }
 
-            if (this.Attributes.TryGetValue("eOpposite", out output))
+            var oppositeReferences = this.QueryReferences("eOpposite");
+            if (oppositeReferences.Count > 0)
             {
-                var typeName = output;
-                this.EOpposite = this.EResource.GetEObject<EReference>($"EStructuralFeature::{typeName}");
+                // there is one opposite, so several parts are a name with spaces that are not escaped
+                var oppositeName = oppositeReferences.Count == 1 ? oppositeReferences[0] : this.Attributes["eOpposite"];
+
+                this.EOpposite = this.EResource.GetEObject<EReference>($"EStructuralFeature::{oppositeName}");
             }
 
-            if (this.Attributes.TryGetValue("eKeys", out output))
+            foreach (var keyName in this.QueryReferences("eKeys"))
             {
-                foreach (var keyName in output.Split(' '))
-                {
-                    this.EKeys.Add(this.EResource.GetEObject<EAttribute>($"EStructuralFeature::{keyName}"));
-                }
+                this.EKeys.Add(this.EResource.GetEObject<EAttribute>($"EStructuralFeature::{keyName}"));
             }
         }
     }

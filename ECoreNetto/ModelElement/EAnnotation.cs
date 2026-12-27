@@ -78,15 +78,12 @@ namespace ECoreNetto
                 this.Source = source;
             }
 
-            if (this.Attributes.TryGetValue("references", out var references))
+            foreach (var reference in this.QueryReferences("references"))
             {
-                foreach (var reference in references.Split(' '))
+                var referenced = this.EResource.GetEObject(reference);
+                if (referenced != null)
                 {
-                    var referenced = this.EResource.GetEObject(reference);
-                    if (referenced != null)
-                    {
-                        this.References.Add(referenced);
-                    }
+                    this.References.Add(referenced);
                 }
             }
         }

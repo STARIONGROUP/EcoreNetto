@@ -401,6 +401,43 @@ namespace ECoreNetto
         }
 
         /// <summary>
+        /// Queries the references in the value of an attribute. A type in front of a reference, such as <c>ecore:EClass</c> in
+        /// <c>ecore:EClass base.ecore#//Base</c>, and extra spaces are left out.
+        /// </summary>
+        /// <param name="attributeName">
+        /// The name of the attribute
+        /// </param>
+        /// <returns>
+        /// The references, or an empty list when there is no such attribute
+        /// </returns>
+        internal IReadOnlyList<string> QueryReferences(string attributeName)
+        {
+            if (!this.Attributes.TryGetValue(attributeName, out var value))
+            {
+                return Array.Empty<string>();
+            }
+
+            var parts = value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            // a type is only written in front of a reference with a '#', other parts with a colon can be an xmi:id
+            return parts.Where((part, index) => index == parts.Length - 1 || !IsTypeName(part) || parts[index + 1].IndexOf('#') < 0).ToList();
+        }
+
+        /// <summary>
+        /// Queries whether a part of the value of a reference attribute is the name of a type, such as <c>ecore:EClass</c>
+        /// </summary>
+        /// <param name="part">
+        /// The part of the value
+        /// </param>
+        /// <returns>
+        /// True when the part has a namespace prefix, and is not an address
+        /// </returns>
+        private static bool IsTypeName(string part)
+        {
+            return part.IndexOf(':') >= 0 && part.IndexOfAny(new[] { '#', '/' }) < 0;
+        }
+
+        /// <summary>
         /// Parses the value of a boolean attribute, recording an error <see cref="Resource.Diagnostic"/> and
         /// throwing when the value is malformed.
         /// </summary>
@@ -507,12 +544,19 @@ namespace ECoreNetto
             // split the attribute value to support one or many value parts
             var attributeValueParts = attributeValue.Split(' ');
 
+            // a file name with characters that have a meaning in a reference, or in a list of references, is escaped
+            var resourceSegment = this.QueryResourceSegment();
+            if (resourceSegment.IndexOfAny(new[] { ' ', '%', '#' }) >= 0)
+            {
+                resourceSegment = Uri.EscapeDataString(resourceSegment);
+            }
+
             // rewrite an implicit reference so it matches the file-name-based cache keys of the current resource
             for (var i = 0; i < attributeValueParts.Length; i++)
             {
                 if (attributeValueParts[i].StartsWith("#//"))
                 {
-                    attributeValueParts[i] = $"{this.QueryResourceSegment()}{attributeValueParts[i]}";
+                    attributeValueParts[i] = $"{resourceSegment}{attributeValueParts[i]}";
                 }
             }
 

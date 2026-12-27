@@ -8,6 +8,10 @@ The packages are versioned independently, so the changes are grouped by package.
 
 ### ECoreNetto
 
+- [Fix] resolve a reference to a type parameter of an operation; fixes #119
+- [Fix] resolve references to names with escaped characters, such as `#//EClass%202`; fixes #119
+- [Fix] ignore extra spaces, an empty value, and the type in front of a reference such as `ecore:EDataType`, in every attribute with references; fixes #119
+- [Fix] resolve the references of a file with a space, `%` or `#` in its name to its own elements; #119
 - [Fix] resolve references to files in other folders, also with escaped characters in the path; fixes #117
 - [Fix] ignore the case of Windows file paths when a resource is looked up in a `ResourceSet`, so that a file is not loaded twice; #117
 - [Update] record a reference that can't be resolved in the `Errors` of the file that has the reference; #117

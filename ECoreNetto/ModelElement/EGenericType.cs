@@ -10,6 +10,7 @@
 namespace ECoreNetto
 {
     using System;
+    using System.Linq;
     using System.Runtime.CompilerServices;
     using System.Xml;
 
@@ -133,16 +134,16 @@ namespace ECoreNetto
 
             this.logger.LogTrace("setting properties of EGenericType");
 
-            if (this.Attributes.TryGetValue("eClassifier", out var output))
+            var classifierReference = this.QueryReferences("eClassifier").LastOrDefault();
+            if (classifierReference != null)
             {
-                var parts = output.Split(' ');
-                this.EClassifier = this.EResource.GetEObject<EClassifier>(parts[parts.Length - 1]);
+                this.EClassifier = this.EResource.GetEObject<EClassifier>(classifierReference);
             }
 
-            if (this.Attributes.TryGetValue("eTypeParameter", out output))
+            var typeParameterReference = this.QueryReferences("eTypeParameter").LastOrDefault();
+            if (typeParameterReference != null)
             {
-                var parts = output.Split(' ');
-                this.ETypeParameter = this.EResource.GetEObject<ETypeParameter>(parts[parts.Length - 1]);
+                this.ETypeParameter = this.EResource.GetEObject<ETypeParameter>(typeParameterReference);
             }
 
             this.EUpperBound?.SetProperties();

@@ -157,11 +157,9 @@ namespace ECoreNetto
                 this.UpperBound = this.ParseInt32("upperBound", output);
             }
 
-            if (this.Attributes.TryGetValue("eType", out output))
+            var typeName = this.QueryReferences("eType").LastOrDefault();
+            if (typeName != null)
             {
-                var parts = output.Split(' ');
-                var typeName = parts[parts.Length - 1];
-
                 this.EType = this.EResource.GetEObject<EClassifier>(typeName);
             }
 
