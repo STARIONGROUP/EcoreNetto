@@ -298,7 +298,8 @@ namespace ECoreNetto.Resource
         /// Returns the resolved object for the given URI fragment. 
         /// </summary>
         /// <remarks>
-        /// The fragment encoding will typically be that produced by getURIFragment. 
+        /// The fragment encoding will typically be that produced by getURIFragment. The part in front of the '#' is the path of the file,
+        /// relative to the file of this resource. The part after the '#' is searched in that file only.
         /// </remarks>
         /// <param name="uriFragment">
         /// the fragment to resolve.
@@ -307,26 +308,6 @@ namespace ECoreNetto.Resource
         /// The resolved object for the given fragment, or null if it can't be resolved.
         /// </returns>
         public EObject? GetEObject(string uriFragment)
-        {
-            return this.GetEObject(uriFragment, new HashSet<Resource>());
-        }
-
-        /// <summary>
-        /// Returns the resolved object for the given URI fragment, tracking the resources already consulted
-        /// during the current resolution so that resolution always terminates.
-        /// </summary>
-        /// <param name="uriFragment">
-        /// the fragment to resolve.
-        /// </param>
-        /// <param name="visitedResources">
-        /// the resources already visited while resolving <paramref name="uriFragment"/>. A delegation to a
-        /// resource that is already present would repeat with the same (resource, fragment) pair and never
-        /// make progress, so it is reported as unresolved rather than recursed into.
-        /// </param>
-        /// <returns>
-        /// The resolved object for the given fragment, or null if it can't be resolved.
-        /// </returns>
-        private EObject? GetEObject(string uriFragment, HashSet<Resource> visitedResources)
         {
             this.logger.LogTrace("Getting EObject for resources {0}", uriFragment);
 
@@ -390,15 +371,13 @@ namespace ECoreNetto.Resource
             }
 
             // resolve the file part against the current resource URI (proper URI resolution handles escaped
-            // path segments and any file extension without hardcoded string manipulation)
-            var resourceUri = new Uri(this.URI, filePart);
+            // path segments and any file extension without hardcoded string manipulation). The absolute form is used,
+            // because a Uri that is created from a file path would escape the escaped characters of the file part again.
+            var resourceUri = new Uri(new Uri(this.URI.AbsoluteUri), filePart);
 
             this.logger.LogTrace("EObject not found in current resource, loading other resources: {0}", resourceUri);
 
-            // record that resolution has now passed through this resource
-            visitedResources.Add(this);
-
-            var resource = this.ResourceSet!.Resources.SingleOrDefault(x => x.URI == resourceUri);
+            var resource = this.ResourceSet!.FindResource(resourceUri);
 
             // a resource that is still being loaded is used as it is, because files can refer to each other
             if (resource == null || (resource != this && resource.IsLoadRequired))
@@ -432,19 +411,20 @@ namespace ECoreNetto.Resource
                 return withinResource;
             }
 
-            if (visitedResources.Contains(resource))
-            {
-                // delegating to a resource already on the resolution path would repeat with the same
-                // (resource, fragment) pair and never terminate; report the reference as unresolved
-                // instead of recursing unboundedly.
-                var message = $"The reference '{uriFragment}' could not be resolved; resolution cycled back to resource '{resource.URI}'.";
-                this.AddError(message);
-                this.logger.LogTrace(message);
+            // the elements of a resource are registered under the name of its file, without the folder that the reference can have
+            var typePrefix = uriFragments[0].Substring(0, uriFragments[0].Length - filePart.Length);
+            var identifier = $"{typePrefix}{Path.GetFileName(resource.URI.LocalPath)}#{inDocumentFragment}";
 
-                return null;
+            if (resource.Cache.TryGetValue(identifier, out var element))
+            {
+                return element;
             }
 
-            return resource.GetEObject(uriFragment, visitedResources);
+            var unresolvedMessage = $"The reference '{uriFragment}' could not be resolved in resource '{resource.URI}'.";
+            this.AddError(unresolvedMessage);
+            this.logger.LogTrace(unresolvedMessage);
+
+            return null;
         }
 
         /// <summary>
