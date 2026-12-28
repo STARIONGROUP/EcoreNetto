@@ -146,6 +146,27 @@ namespace ECoreNetto.Reporting.Generators
         }
 
         /// <summary>
+        /// Queries the name of the type of the provided <see cref="EStructuralFeature"/>
+        /// </summary>
+        /// <param name="structuralFeature">
+        /// The subject <see cref="EStructuralFeature"/>
+        /// </param>
+        /// <returns>
+        /// The name of the type or type parameter, or <c>(no type)</c> when the <see cref="EStructuralFeature"/> has no type
+        /// </returns>
+        private static string QueryTypeNameOrPlaceholder(EStructuralFeature structuralFeature)
+        {
+            var typeName = structuralFeature.QueryTypeName();
+
+            if (typeName == null)
+            {
+                return "(no type)";
+            }
+
+            return typeName;
+        }
+
+        /// <summary>
         /// Queries the <see cref="EPackage"/>s that need to be inspected
         /// </summary>
         /// <param name="package">
@@ -222,7 +243,7 @@ namespace ECoreNetto.Reporting.Generators
                         }
                         else
                         {
-                            var valueType = $"{attribute.EType!.Name}:{attribute.LowerBound}:{attribute.UpperBound}";
+                            var valueType = $"{QueryTypeNameOrPlaceholder(attribute)}:{attribute.LowerBound}:{attribute.UpperBound}";
 
                             if (!this.valueTypes.Contains(valueType))
                             {
@@ -288,11 +309,11 @@ namespace ECoreNetto.Reporting.Generators
                     string referenceType;
                     if (reference.IsContainment)
                     {
-                        referenceType = $"{reference.Name}:{reference.EType!.Name} [{reference.LowerBound}..{reference.UpperBound}] - CONTAINED REFERENCE TYPE";
+                        referenceType = $"{reference.Name}:{QueryTypeNameOrPlaceholder(reference)} [{reference.LowerBound}..{reference.UpperBound}] - CONTAINED REFERENCE TYPE";
                     }
                     else
                     {
-                        referenceType = $"{reference.Name}:{reference.EType!.Name} [{reference.LowerBound}..{reference.UpperBound}] - REFERENCE TYPE";
+                        referenceType = $"{reference.Name}:{QueryTypeNameOrPlaceholder(reference)} [{reference.LowerBound}..{reference.UpperBound}] - REFERENCE TYPE";
                     }
                     
                     sb.AppendLine(referenceType);
@@ -302,12 +323,12 @@ namespace ECoreNetto.Reporting.Generators
                 {
                     if (structuralFeature.QueryIsEnum())
                     {
-                        var @enum = $"{attribute.Name}:{attribute.EType!.Name} [{attribute.LowerBound}..{attribute.UpperBound}] - ENUM TYPE";
+                        var @enum = $"{attribute.Name}:{QueryTypeNameOrPlaceholder(attribute)} [{attribute.LowerBound}..{attribute.UpperBound}] - ENUM TYPE";
                         sb.AppendLine(@enum);
                     }
                     else
                     {
-                        var valueType = $"{attribute.Name}:{attribute.EType!.Name} [{attribute.LowerBound}..{attribute.UpperBound}] - VALUETYPE";
+                        var valueType = $"{attribute.Name}:{QueryTypeNameOrPlaceholder(attribute)} [{attribute.LowerBound}..{attribute.UpperBound}] - VALUETYPE";
                         sb.AppendLine(valueType);
                     }
                 }
@@ -320,7 +341,7 @@ namespace ECoreNetto.Reporting.Generators
                 {
                     if (structuralFeature is EReference reference)
                     {
-                        var referenceType = $"{reference.Name}:{reference.EType!.Name} [{reference.LowerBound}..{reference.UpperBound}] - REFERENCE TYPE";
+                        var referenceType = $"{reference.Name}:{QueryTypeNameOrPlaceholder(reference)} [{reference.LowerBound}..{reference.UpperBound}] - REFERENCE TYPE";
                         sb.AppendLine(referenceType);
                     }
 
@@ -328,12 +349,12 @@ namespace ECoreNetto.Reporting.Generators
                     {
                         if (structuralFeature.QueryIsEnum())
                         {
-                            var @enum = $"{attribute.Name}:{attribute.EType!.Name} [{attribute.LowerBound}..{attribute.UpperBound}] - ENUM TYPE";
+                            var @enum = $"{attribute.Name}:{QueryTypeNameOrPlaceholder(attribute)} [{attribute.LowerBound}..{attribute.UpperBound}] - ENUM TYPE";
                             sb.AppendLine(@enum);
                         }
                         else
                         {
-                            var valueType = $"{attribute.Name}:{attribute.EType!.Name} [{attribute.LowerBound}..{attribute.UpperBound}] - VALUETYPE";
+                            var valueType = $"{attribute.Name}:{QueryTypeNameOrPlaceholder(attribute)} [{attribute.LowerBound}..{attribute.UpperBound}] - VALUETYPE";
                             sb.AppendLine(valueType);
                         }
                     }

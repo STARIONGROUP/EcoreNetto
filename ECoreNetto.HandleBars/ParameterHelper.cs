@@ -37,13 +37,15 @@ namespace ECoreNetto.HandleBars
 
                 var parameter = (EParameter)arguments[0]!;
 
-                if (parameter.EType == null)
+                var type = FormatType(parameter);
+
+                if (type == null)
                 {
                     writer.WriteSafeString("void");
                 }
                 else
                 {
-                    writer.WriteSafeString($"<a href=\"#{parameter.EType.QueryAnchorId()}\">{parameter.EType.Name}</a>");
+                    writer.WriteSafeString(type);
                 }
 
                 writer.WriteSafeString($" {parameter.Name}");
@@ -59,15 +61,43 @@ namespace ECoreNetto.HandleBars
 
                 var typedElement = (ETypedElement)arguments[0]!;
 
-                if (typedElement.EType == null)
+                var type = FormatType(typedElement);
+
+                if (type == null)
                 {
                     writer.WriteSafeString("void");
                     return;
                 }
 
-                writer.WriteSafeString($"<a href=\"#{typedElement.EType.QueryAnchorId()}\">{typedElement.EType.Name}</a>");
+                writer.WriteSafeString(type);
                 writer.WriteSafeString($" {FormatMultiplicity(typedElement.LowerBound, typedElement.UpperBound)}");
             });
+        }
+
+        /// <summary>
+        /// Formats the type of a typed element as a link to the type, or as the name of the type parameter when that is the type.
+        /// </summary>
+        /// <param name="typedElement">
+        /// The subject <see cref="ETypedElement"/>
+        /// </param>
+        /// <returns>
+        /// The formatted type, or null when the <see cref="ETypedElement"/> has no type
+        /// </returns>
+        private static string? FormatType(ETypedElement typedElement)
+        {
+            if (typedElement.EType != null)
+            {
+                return $"<a href=\"#{typedElement.EType.QueryAnchorId()}\">{typedElement.EType.Name}</a>";
+            }
+
+            var genericType = typedElement.EGenericType;
+
+            if (genericType != null && genericType.ETypeParameter != null)
+            {
+                return genericType.ETypeParameter.Name;
+            }
+
+            return null;
         }
 
         /// <summary>

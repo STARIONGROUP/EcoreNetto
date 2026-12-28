@@ -14,6 +14,8 @@ namespace ECoreNetto.HandleBars.Tests
 
     using ECoreNetto.Resource;
 
+    using NUnit.Framework;
+
     /// <summary>
     /// helper class to load a model from a path
     /// </summary>
@@ -39,6 +41,31 @@ namespace ECoreNetto.HandleBars.Tests
             var root = resource.Load(null);
 
             return root;
+        }
+
+        /// <summary>
+        /// load a model from the provided XML, that is written to a temporary file
+        /// </summary>
+        /// <param name="content">
+        /// the XML of the model
+        /// </param>
+        /// <returns>
+        /// the root <see cref="EPackage"/>
+        /// </returns>
+        public static EPackage LoadContent(string content)
+        {
+            var path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}.ecore");
+
+            File.WriteAllText(path, content);
+
+            try
+            {
+                return Load(path);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
         }
     }
 }
