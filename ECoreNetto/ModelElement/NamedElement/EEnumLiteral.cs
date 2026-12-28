@@ -37,7 +37,7 @@ namespace ECoreNetto
         {
             this.logger = loggerFactory == null ? NullLogger<EEnumLiteral>.Instance : loggerFactory.CreateLogger<EEnumLiteral>();
         }
-        
+
         /// <summary>
         /// Gets the containing <see cref="EEnum"/>
         /// </summary>

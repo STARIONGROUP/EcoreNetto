@@ -1,0 +1,78 @@
+# The style guidelines of .github/CONTRIBUTING.md. The build shows a violation as a warning, and the
+# "Build & Test" jobs of the CodeQuality workflow fail on it (see "Code style" in Directory.Build.props).
+#
+# "dotnet format EcoreNetto.slnx" fixes most violations.
+
+root = true
+
+[*.cs]
+
+# Indent with 4 spaces, not tabs. The line endings are the same as in .gitattributes.
+indent_style = space
+indent_size = 4
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+dotnet_diagnostic.IDE0055.severity = warning
+
+# Use "this" for instance members
+dotnet_style_qualification_for_field = true
+dotnet_style_qualification_for_property = true
+dotnet_style_qualification_for_method = true
+dotnet_style_qualification_for_event = true
+dotnet_diagnostic.IDE0009.severity = warning
+
+# Use "var", unless the type is not obvious. An editor can't decide when a type is obvious enough, so for the types
+# "elsewhere" both forms are allowed: IDE0008, that asks for an explicit type, is off.
+csharp_style_var_for_built_in_types = true
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = false
+dotnet_diagnostic.IDE0007.severity = warning
+dotnet_diagnostic.IDE0008.severity = none
+
+# Wrap blocks in curly braces, even if it's a single line
+csharp_prefer_braces = true
+dotnet_diagnostic.IDE0011.severity = warning
+
+# Put "using" directives inside the namespace, that has a block
+csharp_using_directive_placement = inside_namespace
+csharp_style_namespace_declarations = block_scoped
+dotnet_diagnostic.IDE0065.severity = warning
+dotnet_diagnostic.IDE0160.severity = warning
+
+# Don't let an editor propose to replace "if" and "else" with a compact expression with "?.", "??" or "? :". These
+# expressions are allowed: no rule reports them.
+dotnet_style_coalesce_expression = false
+dotnet_style_null_propagation = false
+dotnet_style_prefer_conditional_expression_over_assignment = false
+dotnet_style_prefer_conditional_expression_over_return = false
+
+# The short-form copyright header. At the start of a year, change the year here and run
+# "dotnet format style EcoreNetto.slnx --diagnostics IDE0073" to change it in every file.
+file_header_template = ------------------------------------------------------------------------------------------------\n<copyright file="{fileName}" company="Starion Group S.A.">\n\n  Copyright 2017-2026 Starion Group S.A.\n  SPDX-License-Identifier: Apache-2.0\n\n</copyright>\n------------------------------------------------------------------------------------------------
+dotnet_diagnostic.IDE0073.severity = warning
+
+# StyleCop.Analyzers is only used for the guidelines that the .NET SDK has no rule for
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.AlternativeRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.LayoutRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.MaintainabilityRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.NamingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.ReadabilityRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpacingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpecialRules.severity = none
+
+# Use the C# type aliases, such as "int" instead of "Int32". The .NET rule for this, IDE0049, does not run in a build.
+dotnet_style_predefined_type_for_locals_parameters_members = true
+dotnet_style_predefined_type_for_member_access = true
+dotnet_diagnostic.SA1121.severity = warning
+
+# No regions
+dotnet_diagnostic.SA1124.severity = warning
+
+# No underscore prefix for fields
+dotnet_diagnostic.SA1309.severity = warning
+
+# No extra blank lines
+dotnet_diagnostic.SA1507.severity = warning

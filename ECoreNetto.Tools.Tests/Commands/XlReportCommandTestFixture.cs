@@ -62,10 +62,10 @@ namespace ECoreNetto.Tools.Tests.Commands
         [Test]
         public void Verify_that_report_command_can_be_constructed()
         {
-             Assert.That(() =>
-             {
-                 var reportCommand = new XlReportCommand();
-             }, Throws.Nothing);
+            Assert.That(() =>
+            {
+                var reportCommand = new XlReportCommand();
+            }, Throws.Nothing);
         }
 
         [Test]

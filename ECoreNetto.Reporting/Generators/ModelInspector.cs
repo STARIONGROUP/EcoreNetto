@@ -83,7 +83,7 @@ namespace ECoreNetto.Reporting.Generators
             }
 
             this.logger.LogInformation("Start ECore Model Inspection at EPackage {0}:{1}", package.Identifier, package.Name);
-             
+
             var sw = Stopwatch.StartNew();
 
             var sb = new StringBuilder();
@@ -293,7 +293,7 @@ namespace ECoreNetto.Reporting.Generators
             var sb = new StringBuilder();
 
             var eClass = package.EClassifiers.OfType<EClass>().Single(x => x.Name == className);
-            
+
             sb.AppendLine($"{package.Name}.{eClass.Name}:");
             sb.AppendLine("----------------------------------");
 
@@ -315,7 +315,7 @@ namespace ECoreNetto.Reporting.Generators
                     {
                         referenceType = $"{reference.Name}:{QueryTypeNameOrPlaceholder(reference)} [{reference.LowerBound}..{reference.UpperBound}] - REFERENCE TYPE";
                     }
-                    
+
                     sb.AppendLine(referenceType);
                 }
 

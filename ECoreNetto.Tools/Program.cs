@@ -22,7 +22,7 @@ namespace ECoreNetto.Tools
     using Serilog;
     using Serilog.Core;
     using Serilog.Events;
-    
+
     using ECoreNetto.Tools.Commands;
     using ECoreNetto.Reporting.Drawing;
     using ECoreNetto.Reporting.Generators;
@@ -126,7 +126,6 @@ namespace ECoreNetto.Tools
                 return handler.InvokeAsync(parseResult, cancellationToken);
             });
             root.Add(reportCommand);
-            
 
             var modelInspectionCommand = new ModelInspectionCommand();
             modelInspectionCommand.SetAction((parseResult, cancellationToken) =>

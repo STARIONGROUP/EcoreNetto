@@ -10,7 +10,7 @@
 namespace ECoreNetto.HandleBars.Tests
 {
     using System.Globalization;
-    
+
     using HandlebarsDotNet;
 
     using NUnit.Framework;
@@ -41,7 +41,7 @@ namespace ECoreNetto.HandleBars.Tests
 
             var result = action("uppercase");
 
-            Assert.That(result,  Is.EqualTo("Uppercase"));
+            Assert.That(result, Is.EqualTo("Uppercase"));
         }
 
         [Test]

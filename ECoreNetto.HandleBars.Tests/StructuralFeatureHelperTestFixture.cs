@@ -114,7 +114,7 @@ namespace ECoreNetto.HandleBars.Tests
             var result = action(eStructuralFeature);
 
             Assert.That(result, Is.EqualTo("False"));
-            
+
             eClass = this.root.EClassifiers.OfType<EClass>().Single(x => x.Name == "Amount");
             eStructuralFeature = eClass.EStructuralFeatures.Single(x => x.Name == "unit");
 
@@ -151,7 +151,7 @@ namespace ECoreNetto.HandleBars.Tests
             var template = "{{ #StructuralFeature.QueryIsContainment this }}";
 
             var action = this.handlebarsContenxt.Compile(template);
-            
+
             var eClass = this.root.EClassifiers.OfType<EClass>().Single(x => x.Name == "Ingredient");
             var eStructuralFeature = eClass.EStructuralFeatures.Single(x => x.Name == "amount");
 

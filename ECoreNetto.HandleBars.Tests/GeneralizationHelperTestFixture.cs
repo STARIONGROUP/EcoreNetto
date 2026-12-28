@@ -14,9 +14,9 @@ namespace ECoreNetto.HandleBars.Tests
     using System.Linq;
 
     using ECoreNetto;
-    
+
     using HandlebarsDotNet;
-    
+
     using NUnit.Framework;
 
     /// <summary>
@@ -36,17 +36,17 @@ namespace ECoreNetto.HandleBars.Tests
             this.handlebarsContenxt.Configuration.FormatProvider = CultureInfo.InvariantCulture;
 
             GeneralizationHelper.RegisterGeneralizationHelper(this.handlebarsContenxt);
-            
+
             var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "recipe.ecore");
 
             this.root = ModelLoader.Load(path);
         }
-        
+
         [Test]
         public void Verify_that_GeneralizationInterfaces_returns_expected_results()
         {
             var template = "{{ #Generalization.Interfaces this }}";
-            
+
             var action = this.handlebarsContenxt.Compile(template);
 
             var eClass = this.root.EClassifiers.Single(x => x.Name == "ContainmentRelation");

@@ -33,7 +33,7 @@ namespace ECoreNetto.Tools.Commands
             };
 
             reportFileOption.Aliases.Add("-o");
-            
+
             this.Add(reportFileOption);
         }
 
@@ -52,7 +52,7 @@ namespace ECoreNetto.Tools.Commands
             /// <param name="versionChecker">
             /// The <see cref="IVersionChecker"/> used to check the github version
             /// </param>
-            public Handler(IMarkdownReportGenerator markdownReportGenerator, IVersionChecker versionChecker) 
+            public Handler(IMarkdownReportGenerator markdownReportGenerator, IVersionChecker versionChecker)
                 : base(markdownReportGenerator, versionChecker)
             {
             }

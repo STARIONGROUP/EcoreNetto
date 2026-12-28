@@ -84,8 +84,9 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore EcoreNetto.slnx
 
+      # Fails on a violation of the code style rules in .editorconfig; see Directory.Build.props.
       - name: Build
-        run: dotnet build EcoreNetto.slnx --no-restore
+        run: dotnet build EcoreNetto.slnx --no-restore -p:CodeStyleAsErrors=true
 
       # Cobertura (the default XPlat Code Coverage format) is what the coverage
       # summary action below consumes, so the opencover coverlet.runsettings is

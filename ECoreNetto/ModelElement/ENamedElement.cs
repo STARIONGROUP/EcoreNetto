@@ -116,7 +116,7 @@ namespace ECoreNetto
 
             base.ReadXml(element);
         }
-        
+
         /// <summary>
         /// Build the EModelElement.Identifier property
         /// </summary>

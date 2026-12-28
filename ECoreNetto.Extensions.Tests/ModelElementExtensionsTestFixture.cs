@@ -27,7 +27,7 @@ namespace ECoreNetto.Extensions.Tests
     {
         private EPackage rootPackage = null!;
         private ILoggerFactory loggerFactory = null!;
-        
+
         [OneTimeSetUp]
         public void OneTimeSetUp()
         {
@@ -63,7 +63,7 @@ namespace ECoreNetto.Extensions.Tests
             var documentation = documentedClass.QueryDocumentation();
 
             Assert.That(documentation.First(), Is.EqualTo("Any of the foods or substances that are combined to make a particular dish."));
-            
+
             var undocumentedClass = this.rootPackage.EClassifiers.Single(x => x.Name == "Recipe");
 
             documentation = undocumentedClass.QueryDocumentation();

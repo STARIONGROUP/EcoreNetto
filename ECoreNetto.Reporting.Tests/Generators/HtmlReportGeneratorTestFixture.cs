@@ -16,9 +16,9 @@ namespace ECoreNetto.Tools.Tests.Generators
     using Microsoft.Extensions.Logging;
 
     using NUnit.Framework;
-    
+
     using Serilog;
-    
+
     /// <summary>
     /// Suite of tests for the <see cref="HtmlReportGenerator"/> class.
     /// </summary>
@@ -180,7 +180,7 @@ namespace ECoreNetto.Tools.Tests.Generators
 
             Assert.That(() => this.htmlReportGenerator.GenerateReport(modelFileInfo!), Throws.ArgumentNullException);
 
-            FileInfo? reportFileInfo = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "html-report.ecore.html"));
+            var reportFileInfo = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "html-report.ecore.html"));
 
             Assert.That(() => this.htmlReportGenerator.GenerateReport(modelFileInfo!, reportFileInfo!), Throws.ArgumentNullException);
 

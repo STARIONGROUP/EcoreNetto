@@ -189,7 +189,7 @@ namespace ECoreNetto.Reporting.Generators
             infoWorksheet.Cell(1, 2).Value = Assembly.GetExecutingAssembly().GetName().Version?.ToString();
 
             infoWorksheet.Cell(2, 1).Value = "Generation Date";
-            infoWorksheet.Cell(2, 2).Value =  DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            infoWorksheet.Cell(2, 2).Value = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
             infoWorksheet.Cell(3, 1).Value = "Root Package - name";
             infoWorksheet.Cell(3, 2).Value = rootPackage.Name;
@@ -393,7 +393,7 @@ namespace ECoreNetto.Reporting.Generators
         /// A Tuple of bool and string, where the string contains a description of the verification.
         /// Either stating that the extension is valid or not.
         /// </returns>
-        public override Tuple<bool, string>  IsValidReportExtension(FileInfo outputPath)
+        public override Tuple<bool, string> IsValidReportExtension(FileInfo outputPath)
         {
             if (outputPath == null)
             {

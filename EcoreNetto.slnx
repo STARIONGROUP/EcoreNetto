@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
     <File Path=".gitattributes" />
     <File Path=".github/CONTRIBUTING.md" />
     <File Path=".github/ISSUE_TEMPLATE/bug_or_feature.md" />

@@ -23,6 +23,22 @@
     </PropertyGroup>
 
     <!--
+      Code style: the build checks the rules in .editorconfig (see issue #48). A violation is a
+      warning. The CodeQuality workflow builds with CodeStyleAsErrors, that makes these rules, and
+      no other warnings, errors. Add a new rule to both files.
+    -->
+    <PropertyGroup Label="CodeStyle">
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <!-- SA0001 only says that the comments of the test projects are not analyzed -->
+        <NoWarn>$(NoWarn);SA0001</NoWarn>
+        <WarningsAsErrors Condition="'$(CodeStyleAsErrors)' == 'true'">$(WarningsAsErrors);IDE0007;IDE0009;IDE0011;IDE0055;IDE0065;IDE0073;IDE0160;SA1121;SA1124;SA1309;SA1507</WarningsAsErrors>
+    </PropertyGroup>
+
+    <ItemGroup Label="CodeStyle">
+        <PackageReference Include="StyleCop.Analyzers" PrivateAssets="all" />
+    </ItemGroup>
+
+    <!--
       Shared defaults for all test projects, standardized centrally so the five
       *.Tests projects stay consistent (see issue #50). Keyed on the '.Tests'
       project-name suffix; production projects are unaffected.

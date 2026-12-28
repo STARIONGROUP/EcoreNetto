@@ -14,11 +14,11 @@ namespace ECoreNetto.Tools.Tests.Generators
     using ECoreNetto.Reporting.Generators;
 
     using Microsoft.Extensions.Logging;
-    
+
     using NUnit.Framework;
 
     using Serilog;
-    
+
     /// <summary>
     /// Suite of tests for the <see cref="MarkdownReportGenerator"/> class.
     /// </summary>

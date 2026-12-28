@@ -96,7 +96,7 @@ namespace ECoreNetto.Tools.Services
 
             try
             {
-                var payload = await QueryLatestReleaseAsync(cancellationToken);
+                var payload = await this.QueryLatestReleaseAsync(cancellationToken);
 
                 if (payload != null)
                 {

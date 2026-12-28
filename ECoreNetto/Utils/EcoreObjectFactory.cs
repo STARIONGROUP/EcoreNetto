@@ -45,7 +45,7 @@ namespace ECoreNetto.Utils
             this.EFactory = new EClass(resource, loggerFactory) { Name = "EFactory" };
             this.EFactory.ESuperTypes.Add(this.EModelElement);
 
-            this.EAnnotation = new EClass(resource, loggerFactory) {Name = "EAnnotation" };
+            this.EAnnotation = new EClass(resource, loggerFactory) { Name = "EAnnotation" };
             this.EAnnotation.ESuperTypes.Add(this.EModelElement);
 
             this.EClassifier = new EClass(resource, loggerFactory) { Name = "EClassifier", Abstract = true };
@@ -203,7 +203,7 @@ namespace ECoreNetto.Utils
         /// Gets the <see cref="EStructuralFeature"/> instance
         /// </summary>
         public EClass EStructuralFeature { get; private set; }
-        
+
         /// <summary>
         /// Gets the <see cref="EAttribute"/> instance
         /// </summary>
@@ -378,7 +378,7 @@ namespace ECoreNetto.Utils
         /// Gets the <see cref="EShortObject"/> instance
         /// </summary>
         public EDataType EShortObject { get; private set; }
-        
+
         /// <summary>
         /// Gets the <see cref="EString"/> instance
         /// </summary>

@@ -98,7 +98,7 @@ Then inspect the generated Cobertura report (or run ReportGenerator) and confirm
 
 ## Code style (from .github/CONTRIBUTING.md)
 
-These differ from default .NET conventions — match them:
+These differ from default .NET conventions — match them. The rules in `.editorconfig` check most of them in every build, as warnings; the CodeQuality workflow builds with `-p:CodeStyleAsErrors=true` and fails on them. `dotnet format EcoreNetto.slnx` fixes most violations. A new rule goes in both `.editorconfig` and `Directory.Build.props`.
 
 - 4 spaces, no tabs. **No `#region`s.**
 - Always use `this.` when accessing instance members.

@@ -15,7 +15,7 @@ namespace ECoreNetto
 
     using Microsoft.Extensions.Logging;
     using Microsoft.Extensions.Logging.Abstractions;
-    
+
     /// <summary>
     /// The base abstract class for ECore objects
     /// </summary>
@@ -53,7 +53,7 @@ namespace ECoreNetto
 
             this.EAnnotations = new ContainerList<EAnnotation>(this);
         }
-        
+
         /// <summary>
         /// Gets the <see cref="EAnnotation"/>s that are contained by this <see cref="EModelElement"/>
         /// </summary>

@@ -337,7 +337,7 @@ namespace ECoreNetto.Tools.Commands
                 try
                 {
                     Process.Start(new ProcessStartInfo(this.outputReport.FullName)
-                        { UseShellExecute = true });
+                    { UseShellExecute = true });
                     ctx.Status($"Generated report opened");
                 }
                 catch

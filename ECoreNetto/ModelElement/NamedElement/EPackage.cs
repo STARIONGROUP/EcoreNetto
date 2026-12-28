@@ -78,7 +78,7 @@ namespace ECoreNetto
             this.ESubPackages = new ContainerList<EPackage>(this);
             this.EClassifiers = new ContainerList<EClassifier>(this);
         }
-        
+
         /// <summary>
         /// Gets the URI
         /// </summary>

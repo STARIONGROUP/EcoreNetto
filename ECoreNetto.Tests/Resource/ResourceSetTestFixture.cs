@@ -68,10 +68,11 @@ namespace ECoreNetto.Tests.Resource
         {
             var uri = new System.Uri(this.filePath);
 
-            Assert.That(() => {
+            Assert.That(() =>
+            {
                 this.resourceSet = new ResourceSet(null);
 
-                resourceSet.CreateResource(uri);
+                this.resourceSet.CreateResource(uri);
 
             }, Throws.Nothing);
         }

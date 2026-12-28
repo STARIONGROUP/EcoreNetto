@@ -119,7 +119,7 @@ The .NET tools that the workflows and these instructions use are listed with a f
 
 Every pull request, and every push to `development` or `master`, triggers the `.github/workflows/CodeQuality.yml` workflow. A branch without a pull request is not checked; open a draft pull request to have it checked. The workflow:
 
-- builds and runs the full test suite on both Linux and Windows;
+- builds and runs the full test suite on both Linux and Windows, and fails on a violation of the [style guidelines](#style-guidelines) that the build checks;
 - runs **SonarCloud** analysis (project `STARIONGROUP_EcoreNetto`, organisation `stariongroup`) — see the [SonarCloud dashboard](https://sonarcloud.io/project/overview?id=STARIONGROUP_EcoreNetto) and the badges in the [README](../README.md); and
 - posts a code-coverage summary as a comment on the pull request.
 
@@ -149,7 +149,7 @@ Start the line with `[Add]`, `[Update]`, `[Fix]`, `[Remove]` or `[Security]`, an
 - Put `using` statements inside namespace.
 - Pay attention to whitespace and extra blank lines
 - Absolutely **no** regions
-- Start every `.cs` file with the **short-form** copyright header shown below. Use the SPDX identifier rather than embedding the full Apache License text, keep the `file="..."` attribute equal to the actual file name, and set the copyright range to the current year:
+- Start every `.cs` file with the **short-form** copyright header shown below. Use the SPDX identifier rather than embedding the full Apache License text, keep the `file="..."` attribute equal to the actual file name, and use the same copyright years as the other files:
 
 ```csharp
 // ------------------------------------------------------------------------------------------------
@@ -164,4 +164,18 @@ Start the line with `[Add]`, `[Update]`, `[Fix]`, `[Remove]` or `[Security]`, an
 
 > If you use **ReSharper** or **Rider**, the repository ships an `EcoreNetto.slnx.DotSettings` file that is applied automatically when you open the solution. It covers many of the guidelines above — such as `this.` qualification, placing `using` statements inside the namespace, naming rules, and the short-form SPDX copyright file header. There may be some style guidelines which are not covered by the file, so please pay attention to the style of existing code.
 >
-> If you do not use ReSharper or Rider, note that the repository does not currently provide an `.editorconfig`; please follow the guidelines above manually and match the style of the surrounding code.
+> Other editors, such as Visual Studio and Visual Studio Code, use the `.editorconfig` file in the root of the repository.
+
+### Checking the style
+
+The build checks most of these guidelines, with the rules in `.editorconfig`. It shows a violation as a warning, and the workflow of a pull request fails on it. Fix most violations with:
+
+```powershell
+dotnet format EcoreNetto.slnx
+```
+
+To fail on a violation locally as well, build with `dotnet build EcoreNetto.slnx --no-incremental -p:CodeStyleAsErrors=true`.
+
+The build does not check whether names are meaningful, whether the type of a `var` is obvious, and the underscore prefix of members other than fields.
+
+At the start of a year, a maintainer changes the year in the `file_header_template` of `.editorconfig`, and in all files with `dotnet format style EcoreNetto.slnx --diagnostics IDE0073`. Until then, a new file has the same years as the other files.

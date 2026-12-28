@@ -55,7 +55,7 @@ namespace ECoreNetto.Tests.Resource
         {
             this.resourceSet = new ResourceSet(this.loggerFactory);
             this.resource = this.resourceSet.CreateResource(this.uri);
-            
+
             Assert.DoesNotThrow(() => this.resource.Load(null));
         }
     }

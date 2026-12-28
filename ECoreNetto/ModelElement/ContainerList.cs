@@ -47,7 +47,7 @@ namespace ECoreNetto
         /// <param name="container">
         /// The <see cref="EObject"/> that contains the <see cref="ContainerList{T}"/>
         /// </param>
-        public ContainerList(IEnumerable<T> containerList, EObject container) 
+        public ContainerList(IEnumerable<T> containerList, EObject container)
             : base(containerList)
         {
             this.container = container;
@@ -69,7 +69,7 @@ namespace ECoreNetto
             @object.RemoveFromContainer();
 
             @object.EContainer = this.container;
-            
+
             if (this.Contains(@object))
             {
                 throw new InvalidOperationException($"The added item already exists {@object}.");

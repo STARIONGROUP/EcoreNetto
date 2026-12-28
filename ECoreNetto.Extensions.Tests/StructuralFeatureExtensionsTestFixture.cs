@@ -148,7 +148,7 @@ namespace ECoreNetto.Extensions.Tests
             var timeTriggerClass = this.rootPackage.EClassifiers.OfType<EClass>().Single(x => x.Name == "TimeTrigger");
 
             var minutesStructuralFeature = timeTriggerClass.EStructuralFeatures.Single(x => x.Name == "minutes");
-            
+
             Assert.That(minutesStructuralFeature.QueryClass(), Is.Null);
         }
 

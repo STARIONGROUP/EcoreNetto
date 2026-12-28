@@ -50,7 +50,7 @@ namespace ECoreNetto.Tests.Resource
             var uri = new System.Uri(this.filePath);
 
             this.resourceSet = new ResourceSet(this.loggerFactory);
-            this.resource = new Resource(this.loggerFactory) { URI = uri, ResourceSet = this.resourceSet};
+            this.resource = new Resource(this.loggerFactory) { URI = uri, ResourceSet = this.resourceSet };
             this.resourceSet.Resources.Add(this.resource);
         }
 
@@ -75,7 +75,8 @@ namespace ECoreNetto.Tests.Resource
         {
             var uri = new System.Uri(this.filePath);
 
-            Assert.That(() => {
+            Assert.That(() =>
+            {
                 this.resource = new Resource() { URI = uri, ResourceSet = this.resourceSet };
 
             }, Throws.Nothing);

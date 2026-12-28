@@ -10,9 +10,9 @@
 namespace ECoreNetto.Tools.Tests.Resources
 {
     using System;
-    
+
     using NUnit.Framework;
-    
+
     using ECoreNetto.Tools.Resources;
 
     /// <summary>
@@ -30,7 +30,7 @@ namespace ECoreNetto.Tools.Tests.Resources
 
             Assert.That(content, Is.Not.Null.And.Not.Empty);
         }
-        
+
         [Test]
         public void LoadEmbeddedResource_WithNullPath_ThrowsArgumentNullException()
         {

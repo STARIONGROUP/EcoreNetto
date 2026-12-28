@@ -11,7 +11,7 @@ namespace ECoreNetto.Extensions.Tests
 {
     using System;
     using System.Collections.Generic;
-    
+
     using ECoreNetto.Extensions;
 
     using NUnit.Framework;
@@ -27,9 +27,9 @@ namespace ECoreNetto.Extensions.Tests
         {
             var input = "ab c def";
 
-            var lines =  input.SplitToLines(1);
+            var lines = input.SplitToLines(1);
 
-            Assert.That(lines, Is.EquivalentTo(new List<string> {"ab", "c", "def"}));
+            Assert.That(lines, Is.EquivalentTo(new List<string> { "ab", "c", "def" }));
         }
 
         [Test]
@@ -47,8 +47,8 @@ namespace ECoreNetto.Extensions.Tests
             Assert.Throws<ArgumentException>(() => StringExtensions.CapitalizeFirstLetter(null!));
 
             Assert.Throws<ArgumentException>(() => "".CapitalizeFirstLetter());
-            
-            Assert.That( "john Doe".CapitalizeFirstLetter(), Is.EqualTo("John Doe"));
+
+            Assert.That("john Doe".CapitalizeFirstLetter(), Is.EqualTo("John Doe"));
         }
 
         [Test]

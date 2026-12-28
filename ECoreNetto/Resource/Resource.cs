@@ -130,7 +130,7 @@ namespace ECoreNetto.Resource
                 { "//EStringToStringMapEntry", ecoreObjectFactory.EStringToStringMapEntry },
                 { "//EGenericType", ecoreObjectFactory.EGenericType },
                 { "//ETypeParameter", ecoreObjectFactory.ETypeParameter },
-                
+
                 { "//EBigDecimal", ecoreObjectFactory.EBigDecimal},
                 { "//EBigInteger", ecoreObjectFactory.EBigInteger},
                 { "//EBoolean", ecoreObjectFactory.EBoolean},
@@ -183,7 +183,7 @@ namespace ECoreNetto.Resource
             this.errors = new List<Diagnostic>();
             this.warnings = new List<Diagnostic>();
         }
-        
+
         /// <summary>
         /// Gets the containing resource set. A resource is contained by a resource set if it appears in the resources, i.e., the contents, of that resource set.
         /// This reference can only be modified by altering the contents of the resource set directly. 
@@ -1031,7 +1031,7 @@ namespace ECoreNetto.Resource
         /// These will typically be produced as the resource is loaded.
         /// </remarks>
         public IEnumerable<Diagnostic> Errors => this.errors;
-        
+
         /// <summary>
         /// Gets an <see cref="IEnumerable{String}"/> of the warnings in the resource;
         /// </summary>
@@ -1039,6 +1039,6 @@ namespace ECoreNetto.Resource
         /// These will typically be produced as the resource is loaded. 
         /// </remarks>
         public IEnumerable<Diagnostic> Warnings => this.warnings;
-        
+
     }
 }

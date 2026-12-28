@@ -64,10 +64,10 @@ namespace ECoreNetto.Extensions.Tests
                 ClassExtensions.QuerySpecializations(tool, this.rootPackage.EClassifiers.OfType<EClass>());
 
             var expected = new List<EClass>();
-            
+
             expected.Add(this.rootPackage.EClassifiers.OfType<EClass>().Single(x => x.Name == "Container"));
             expected.Add(this.rootPackage.EClassifiers.OfType<EClass>().Single(x => x.Name == "Transformer"));
-            
+
             Assert.That(specializations, Is.EquivalentTo(expected));
         }
 
@@ -76,7 +76,7 @@ namespace ECoreNetto.Extensions.Tests
         {
             EClass? @class = null;
 
-            Assert.That(() =>ClassExtensions.QuerySpecializations(@class!, new List<EClass>()), Throws.ArgumentNullException);
+            Assert.That(() => ClassExtensions.QuerySpecializations(@class!, new List<EClass>()), Throws.ArgumentNullException);
 
         }
 

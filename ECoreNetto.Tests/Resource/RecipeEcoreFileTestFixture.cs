@@ -16,7 +16,7 @@ namespace ECoreNetto.Tests.Resource
     using ECoreNetto.Resource;
     using Microsoft.Extensions.Logging;
     using NUnit.Framework;
-    
+
     using Serilog;
     using ILogger = Serilog.ILogger;
 
@@ -32,7 +32,7 @@ namespace ECoreNetto.Tests.Resource
         private ResourceSet resourceSet = null!;
 
         private ILoggerFactory loggerFactory = null!;
-        
+
         [OneTimeSetUp]
         public void OneTimeSetUp()
         {
@@ -69,7 +69,7 @@ namespace ECoreNetto.Tests.Resource
 
             var decagram = eEnum.ELiterals.Single(x => x.Name == "DECAGRAM");
             Assert.That(decagram.Value, Is.EqualTo(0));
-            
+
             var teaspoon = eEnum.ELiterals.Single(x => x.Name == "TEASPOON");
             Assert.That(teaspoon.Value, Is.EqualTo(5));
         }

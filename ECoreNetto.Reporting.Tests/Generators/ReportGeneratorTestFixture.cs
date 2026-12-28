@@ -51,7 +51,7 @@ namespace ECoreNetto.Tools.Tests.Generators
         public void SetUp()
         {
             var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "recipe.ecore");
-            
+
             var modelPath = Path.GetFullPath(path);
             this.modelFileInfo = new FileInfo(modelPath);
 
@@ -64,7 +64,7 @@ namespace ECoreNetto.Tools.Tests.Generators
         [Test]
         public void Verify_that_the_report_generator_generates_a_report()
         {
-            Assert.That(() => this.xlXlReportGenerator.GenerateReport(modelFileInfo, reportFileInfo), Throws.Nothing);
+            Assert.That(() => this.xlXlReportGenerator.GenerateReport(this.modelFileInfo, this.reportFileInfo), Throws.Nothing);
         }
 
         [Test]

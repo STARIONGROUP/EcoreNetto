@@ -41,7 +41,7 @@ namespace ECoreNetto.Tools.Commands
         /// <summary>
         /// The Command Handler of the <see cref="ModelInspectionCommand"/>
         /// </summary>
-        public  class Handler : ReportHandler
+        public class Handler : ReportHandler
         {
             /// <summary>
             /// Initializes a new instance of the <see cref="Handler"/> class.

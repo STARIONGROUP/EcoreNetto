@@ -39,7 +39,7 @@ namespace ECoreNetto
 
             this.Changeable = true;
         }
-        
+
         /// <summary>
         /// Gets a value indicating whether this feature is changeable.
         /// </summary>
@@ -128,7 +128,7 @@ namespace ECoreNetto
             {
                 this.Changeable = this.ParseBoolean("changeable", output);
             }
-            
+
             if (this.Attributes.TryGetValue("volatile", out output))
             {
                 this.Volatile = this.ParseBoolean("volatile", output);

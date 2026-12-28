@@ -76,6 +76,5 @@ namespace ECoreNetto.Extensions.Tests
             Assert.That(packages, Is.Empty);
         }
 
-
     }
 }

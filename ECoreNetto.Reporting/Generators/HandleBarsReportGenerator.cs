@@ -38,12 +38,12 @@ namespace ECoreNetto.Reporting.Generators
         /// <param name="loggerFactory">
         /// The (injected) <see cref="ILoggerFactory"/> used to set up logging
         /// </param>
-        protected HandleBarsReportGenerator(ILoggerFactory? loggerFactory = null) : base (loggerFactory)
+        protected HandleBarsReportGenerator(ILoggerFactory? loggerFactory = null) : base(loggerFactory)
         {
             this.Templates = new Dictionary<string, HandlebarsTemplate<object, object>>();
 
             this.Handlebars = HandlebarsDotNet.Handlebars.CreateSharedEnvironment();
-            HandlebarsHelpers.Register(Handlebars);
+            HandlebarsHelpers.Register(this.Handlebars);
 
             this.RegisterHelpers();
             this.RegisterTemplates();
@@ -87,7 +87,7 @@ namespace ECoreNetto.Reporting.Generators
 
             var template = ResourceLoader.LoadEmbeddedResource(typeof(HandleBarsReportGenerator).Assembly, templatePath);
 
-            var compiledTemplate = Handlebars.Compile(template);
+            var compiledTemplate = this.Handlebars.Compile(template);
 
             this.Templates.Add(name, compiledTemplate);
         }
