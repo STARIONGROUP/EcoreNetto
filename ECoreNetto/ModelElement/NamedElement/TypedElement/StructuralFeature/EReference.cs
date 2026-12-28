@@ -120,12 +120,17 @@ namespace ECoreNetto
                 // there is one opposite, so several parts are a name with spaces that are not escaped
                 var oppositeName = oppositeReferences.Count == 1 ? oppositeReferences[0] : this.Attributes["eOpposite"];
 
-                this.EOpposite = this.EResource.GetEObject<EReference>($"EStructuralFeature::{oppositeName}");
+                this.EOpposite = this.EResource.ResolveReference<EReference>(this, $"EStructuralFeature::{oppositeName}");
             }
 
             foreach (var keyName in this.QueryReferences("eKeys"))
             {
-                this.EKeys.Add(this.EResource.GetEObject<EAttribute>($"EStructuralFeature::{keyName}"));
+                var key = this.EResource.ResolveReference<EAttribute>(this, $"EStructuralFeature::{keyName}");
+
+                if (key != null)
+                {
+                    this.EKeys.Add(key);
+                }
             }
         }
     }

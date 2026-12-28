@@ -12,6 +12,7 @@ namespace ECoreNetto.Resource
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
 
@@ -372,9 +373,18 @@ namespace ECoreNetto.Resource
                 // the fragment does not point at another resource file: resolve a positional path or an
                 // xmi:id within this resource, otherwise it cannot be resolved.
                 var localResolved = this.ResolveInDocumentFragment(inDocumentFragment);
+
+                // the name of this file can have no extension as well
+                if (localResolved == null && this.IsOwnFile(filePart))
+                {
+                    localResolved = this.ResolveStructuralFragment(inDocumentFragment);
+                }
+
                 if (localResolved == null)
                 {
-                    this.logger.LogTrace("EObject using uri fragment '{0}' could not be resolved", uriFragment);
+                    var message = $"The reference '{uriFragment}' could not be resolved in resource '{this.URI}'.";
+                    this.AddError(message);
+                    this.logger.LogTrace(message);
                 }
 
                 return localResolved;
@@ -400,6 +410,13 @@ namespace ECoreNetto.Resource
             // 'file.ecore#//@eClassifiers.3', which carries the file name after reference rewriting.
             var resolved = resource.ResolveInDocumentFragment(inDocumentFragment)
                 ?? resource.FindRegisteredObject(identifierStart + inDocumentFragment, identifierStart + Unescape(inDocumentFragment), alternativePrefix);
+
+            // features and operations are registered with a prefix that an untyped reference does not have, and the numbers of
+            // elements with the same name are counted per kind of element, so follow the path itself as well
+            if (resolved == null)
+            {
+                resolved = resource.ResolveStructuralFragment(inDocumentFragment);
+            }
 
             if (resolved == null)
             {
@@ -506,7 +523,24 @@ namespace ECoreNetto.Resource
                 }
 
                 resource ??= this.ResourceSet.CreateResource(resourceUri);
-                resource.Load(null);
+
+                // annotations in many files can refer to the same file, that is not read again for each of them
+                if (this.ResourceSet.FailuresInCurrentLoad.TryGetValue(resource, out var cause))
+                {
+                    // the inner exception only has the cause, so that the message does not grow with each file that fails because of it
+                    throw new InvalidOperationException($"The file '{resourceUri.LocalPath}' could not be loaded. {cause}", new InvalidOperationException(cause));
+                }
+
+                // the failure is stored by the filter, that never catches the exception: many files can refer to each other in a chain,
+                // and the exception would be thrown again for each of them
+                try
+                {
+                    resource.Load(null);
+                }
+                catch (Exception exception) when (this.RememberFailure(resource, exception))
+                {
+                    throw;
+                }
             }
 
             if (this.isLoading && resource != this)
@@ -515,6 +549,25 @@ namespace ECoreNetto.Resource
             }
 
             return resource;
+        }
+
+        /// <summary>
+        /// Remembers that a resource could not be loaded, until the end of the outermost load that is in progress
+        /// </summary>
+        /// <param name="resource">
+        /// The resource
+        /// </param>
+        /// <param name="exception">
+        /// The exception that stopped the load of the resource
+        /// </param>
+        /// <returns>
+        /// Always false, so that an exception filter does not catch the exception
+        /// </returns>
+        private bool RememberFailure(Resource resource, Exception exception)
+        {
+            this.ResourceSet!.FailuresInCurrentLoad[resource] = exception.GetBaseException().Message;
+
+            return false;
         }
 
         /// <summary>
@@ -575,6 +628,25 @@ namespace ECoreNetto.Resource
         }
 
         /// <summary>
+        /// Queries whether the file part of a reference is the name of the file of this resource
+        /// </summary>
+        /// <param name="filePart">
+        /// The part of the reference in front of the '#'
+        /// </param>
+        /// <returns>
+        /// true when it is empty, or the name of the file of this resource
+        /// </returns>
+        private bool IsOwnFile(string filePart)
+        {
+            if (filePart.Length == 0)
+            {
+                return true;
+            }
+
+            return this.URI != null && Unescape(filePart) == Path.GetFileName(this.URI.LocalPath);
+        }
+
+        /// <summary>
         /// Queries whether the file part of a reference is an address, such as <c>http://www.example.org/base</c>
         /// </summary>
         /// <param name="filePart">
@@ -624,6 +696,110 @@ namespace ECoreNetto.Resource
         /// </exception>
         public T GetEObject<T>(string uriFragment) where T : EObject
         {
+            var eObject = this.FindEObject<T>(uriFragment, out var message);
+
+            if (eObject == null)
+            {
+                throw new InvalidOperationException(message);
+            }
+
+            return eObject;
+        }
+
+        /// <summary>
+        /// Resolves a reference that an element in this resource has to another element
+        /// </summary>
+        /// <typeparam name="T">
+        /// The expected <see cref="EObject"/> subtype of the resolved object.
+        /// </typeparam>
+        /// <param name="owner">
+        /// The element that has the reference.
+        /// </param>
+        /// <param name="uriFragment">
+        /// The reference.
+        /// </param>
+        /// <returns>
+        /// The resolved object, or null when it can't be resolved and the <paramref name="owner"/> is inside an annotation. The model
+        /// can be used without the contents of an annotation, so that is recorded as an error and does not stop the load.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when the reference can't be resolved and the <paramref name="owner"/> is not inside an annotation.
+        /// </exception>
+        internal T? ResolveReference<T>(EObject owner, string uriFragment) where T : EObject
+        {
+            var errorCount = this.errors.Count;
+            T? eObject;
+            string message;
+
+            try
+            {
+                eObject = this.FindEObject<T>(uriFragment, out message);
+            }
+            catch (Exception exception) when (IsInsideAnnotation(owner))
+            {
+                // the file exists but can't be loaded, whatever the reason is, or its address is not valid
+                this.AddError($"The reference '{uriFragment}' could not be resolved. {exception.Message}");
+
+                return null;
+            }
+
+            if (eObject != null)
+            {
+                return eObject;
+            }
+
+            if (!IsInsideAnnotation(owner))
+            {
+                throw new InvalidOperationException(message);
+            }
+
+            // the cause can be recorded already, for example a file that does not exist
+            if (this.errors.Count == errorCount)
+            {
+                this.AddError(message);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Queries whether an element is contained by an annotation, directly or indirectly
+        /// </summary>
+        /// <param name="eObject">
+        /// The element.
+        /// </param>
+        /// <returns>
+        /// true when one of the containers is an <see cref="EAnnotation"/>
+        /// </returns>
+        internal static bool IsInsideAnnotation(EObject eObject)
+        {
+            var container = eObject.EContainer;
+
+            while (container != null && container is not EAnnotation)
+            {
+                container = container.EContainer;
+            }
+
+            return container != null;
+        }
+
+        /// <summary>
+        /// Finds the object that a reference points at, when it has the expected type
+        /// </summary>
+        /// <typeparam name="T">
+        /// The expected <see cref="EObject"/> subtype of the resolved object.
+        /// </typeparam>
+        /// <param name="uriFragment">
+        /// The reference.
+        /// </param>
+        /// <param name="message">
+        /// The description of the problem, or an empty string when the object is found.
+        /// </param>
+        /// <returns>
+        /// The resolved object, or null when it can't be resolved or has another type.
+        /// </returns>
+        private T? FindEObject<T>(string uriFragment, out string message) where T : EObject
+        {
             // the reference to a type parameter does not tell whether it belongs to a class or to an operation
             var alternativePrefix = typeof(T) == typeof(ETypeParameter) ? "EOperation::" : string.Empty;
 
@@ -635,10 +811,13 @@ namespace ECoreNetto.Resource
                 // the cause, for example a file that does not exist, is the last error that was recorded
                 var cause = eObject == null && this.errors.Count > errorCount ? $" {this.errors[this.errors.Count - 1].Message}" : string.Empty;
 
-                throw new InvalidOperationException(
-                    $"The reference '{uriFragment}' could not be resolved to a '{typeof(T).Name}'; " +
-                    $"it resolved to '{(eObject == null ? "null (unresolved)" : eObject.GetType().Name)}'.{cause}");
+                message = $"The reference '{uriFragment}' could not be resolved to a '{typeof(T).Name}'; " +
+                    $"it resolved to '{(eObject == null ? "null (unresolved)" : eObject.GetType().Name)}'.{cause}";
+
+                return null;
             }
+
+            message = string.Empty;
 
             return typedEObject;
         }
@@ -674,13 +853,12 @@ namespace ECoreNetto.Resource
         }
 
         /// <summary>
-        /// Navigates a positional (structural) URI fragment such as
-        /// <c>//@eClassifiers.3/@eStructuralFeatures.1</c> from the root of this resource, indexing into the
-        /// containment feature named by each <c>@feature.index</c> segment. This mirrors EMF's
-        /// <c>eObjectForURIFragmentSegment</c>.
+        /// Navigates a structural URI fragment from the root of this resource, segment by segment. A segment is a position,
+        /// as in <c>//@eClassifiers.3/@eStructuralFeatures.1</c>, a name, as in <c>//Class/feature</c>, or the source of an
+        /// annotation, as in <c>//Class/%duplicates%/feature</c>. This mirrors EMF's <c>eObjectForURIFragmentSegment</c>.
         /// </summary>
         /// <param name="fragment">
-        /// The positional path, starting with a leading slash.
+        /// The path, starting with a leading slash.
         /// </param>
         /// <returns>
         /// The resolved <see cref="EObject"/>, or null when the path does not address an existing object.
@@ -688,9 +866,9 @@ namespace ECoreNetto.Resource
         private EObject? ResolveStructuralFragment(string fragment)
         {
             // 'fragment' has a leading slash: split yields an empty first element (before that slash), then the
-            // resource root-position segment, then the '@feature.index' navigation segments.
+            // resource root-position segment, then the navigation segments.
             var parts = fragment.Split('/');
-            if (parts.Length < 2)
+            if (parts.Length < 2 || parts[0].Length != 0)
             {
                 return null;
             }
@@ -707,7 +885,19 @@ namespace ECoreNetto.Resource
 
             for (var i = 2; i < parts.Length && current != null; i++)
             {
-                current = NavigateContainmentSegment(current, parts[i]);
+                if (parts[i].Length == 0)
+                {
+                    return null;
+                }
+
+                if (parts[i][0] == '@')
+                {
+                    current = NavigateContainmentSegment(current, parts[i]);
+                }
+                else
+                {
+                    current = NavigateNameSegment(current, parts[i]);
+                }
             }
 
             return current;
@@ -735,13 +925,14 @@ namespace ECoreNetto.Resource
 
         /// <summary>
         /// Resolves a single positional navigation segment of the <c>@feature.index</c> form against the
-        /// given owner, returning the child at that index of the named containment feature.
+        /// given owner, returning the child at that index of the named containment feature. A feature that has one value
+        /// has no index, as in <c>@eGenericType</c>.
         /// </summary>
         /// <param name="owner">
         /// The object the segment is navigated from.
         /// </param>
         /// <param name="segment">
-        /// The <c>@feature.index</c> segment.
+        /// The <c>@feature.index</c> or <c>@feature</c> segment.
         /// </param>
         /// <returns>
         /// The addressed child, or null when the segment is malformed, names an unknown containment feature,
@@ -749,22 +940,22 @@ namespace ECoreNetto.Resource
         /// </returns>
         private static EObject? NavigateContainmentSegment(EObject owner, string segment)
         {
-            if (segment.Length == 0 || segment[0] != '@')
-            {
-                return null;
-            }
-
             var body = segment.Substring(1);
             var separator = body.LastIndexOf('.');
             if (separator < 0)
             {
-                return null;
+                return QuerySingleContainment(owner, body);
             }
 
             var featureName = body.Substring(0, separator);
             if (!int.TryParse(body.Substring(separator + 1), out var index) || index < 0)
             {
                 return null;
+            }
+
+            if (featureName == "contents" && owner is EAnnotation annotation)
+            {
+                return annotation.FindContent(index);
             }
 
             var containment = QueryContainmentList(owner, featureName);
@@ -774,6 +965,153 @@ namespace ECoreNetto.Resource
             }
 
             return containment[index];
+        }
+
+        /// <summary>
+        /// Returns the object in the containment feature named <paramref name="featureName"/>, for a feature that has one value.
+        /// </summary>
+        /// <param name="owner">
+        /// The object whose containment feature is requested.
+        /// </param>
+        /// <param name="featureName">
+        /// The Ecore name of the containment feature.
+        /// </param>
+        /// <returns>
+        /// The contained object, or null when there is none or when the owner has no such feature.
+        /// </returns>
+        private static EObject? QuerySingleContainment(EObject owner, string featureName)
+        {
+            switch (owner)
+            {
+                case ETypedElement typedElement when featureName == "eGenericType":
+                    return typedElement.EGenericType;
+                case EGenericType genericType when featureName == "eUpperBound":
+                    return genericType.EUpperBound;
+                case EGenericType genericType when featureName == "eLowerBound":
+                    return genericType.ELowerBound;
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// Resolves a single name segment against the given owner. The second element with the same name has the segment
+        /// <c>name.1</c>, the third <c>name.2</c>, and so on.
+        /// </summary>
+        /// <param name="owner">
+        /// The object the segment is navigated from.
+        /// </param>
+        /// <param name="segment">
+        /// The segment, with escaped characters.
+        /// </param>
+        /// <returns>
+        /// The addressed element, or null when the owner does not contain it.
+        /// </returns>
+        private static EObject? NavigateNameSegment(EObject owner, string segment)
+        {
+            var annotationEnd = segment.LastIndexOf('%');
+
+            if (segment[0] == '%' && annotationEnd > 0 && (annotationEnd == segment.Length - 1 || segment[annotationEnd + 1] == '.'))
+            {
+                return NavigateAnnotationSegment(owner, segment, annotationEnd);
+            }
+
+            var name = segment;
+            var separator = segment.LastIndexOf('.');
+
+            // the part after the dot is a part of the name when it is not a number
+            if (separator >= 0 && int.TryParse(segment.Substring(separator + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var position))
+            {
+                name = segment.Substring(0, separator);
+            }
+            else
+            {
+                position = 0;
+            }
+
+            // a percent sign alone is the segment of an element without a name
+            if (name == "%")
+            {
+                return QueryNamedContents(owner).Where(x => x.Name == null).ElementAtOrDefault(position);
+            }
+
+            name = Unescape(name);
+
+            return QueryNamedContents(owner).Where(x => x.Name == name).ElementAtOrDefault(position);
+        }
+
+        /// <summary>
+        /// Resolves a single segment that addresses an annotation, such as <c>%duplicates%</c>, against the given owner. The second
+        /// annotation with the same source has the segment <c>%duplicates%.1</c>, and an annotation without a source <c>%%%</c>.
+        /// </summary>
+        /// <param name="owner">
+        /// The object the segment is navigated from.
+        /// </param>
+        /// <param name="segment">
+        /// The segment, with escaped characters.
+        /// </param>
+        /// <param name="annotationEnd">
+        /// The position of the last percent sign in the segment.
+        /// </param>
+        /// <returns>
+        /// The addressed annotation, or null when the owner does not have it.
+        /// </returns>
+        private static EObject? NavigateAnnotationSegment(EObject owner, string segment, int annotationEnd)
+        {
+            var position = 0;
+
+            if (annotationEnd < segment.Length - 1 && !int.TryParse(segment.Substring(annotationEnd + 2), NumberStyles.None, CultureInfo.InvariantCulture, out position))
+            {
+                return null;
+            }
+
+            if (owner is not EModelElement modelElement)
+            {
+                return null;
+            }
+
+            var source = segment.Substring(1, annotationEnd - 1);
+
+            if (source == "%")
+            {
+                source = null;
+            }
+            else
+            {
+                source = Unescape(source);
+            }
+
+            return EAnnotation.QueryAnnotations(modelElement).Where(x => x.Source == source).ElementAtOrDefault(position);
+        }
+
+        /// <summary>
+        /// Queries the named elements that are contained by an object, in the order in which EMF counts elements with the same name.
+        /// </summary>
+        /// <param name="owner">
+        /// The object whose contents are requested.
+        /// </param>
+        /// <returns>
+        /// The contained elements, or an empty list when the object can't have any.
+        /// </returns>
+        private static IEnumerable<ENamedElement> QueryNamedContents(EObject owner)
+        {
+            switch (owner)
+            {
+                case EPackage package:
+                    return package.EClassifiers.Concat<ENamedElement>(package.ESubPackages);
+                case EClass eClass:
+                    return eClass.ETypeParameters.Concat<ENamedElement>(eClass.EOperations).Concat(eClass.EStructuralFeatures);
+                case EEnum eEnum:
+                    return eEnum.ETypeParameters.Concat<ENamedElement>(eEnum.ELiterals);
+                case EClassifier classifier:
+                    return classifier.ETypeParameters;
+                case EOperation operation:
+                    return operation.ETypeParameters.Concat<ENamedElement>(operation.EParameters);
+                case EAnnotation annotation:
+                    return annotation.Contents.OfType<ENamedElement>();
+                default:
+                    return Enumerable.Empty<ENamedElement>();
+            }
         }
 
         /// <summary>
@@ -795,6 +1133,8 @@ namespace ECoreNetto.Resource
             {
                 case "eAnnotations":
                     return (owner as EModelElement)?.EAnnotations;
+                case "details":
+                    return (owner as EAnnotation)?.DetailEntries;
                 case "eSubpackages":
                     return (owner as EPackage)?.ESubPackages;
                 case "eClassifiers":
@@ -813,6 +1153,8 @@ namespace ECoreNetto.Resource
                     return (owner as EOperation)?.EGenericExceptions;
                 case "eTypeParameters":
                     return (owner as EClassifier)?.ETypeParameters ?? (owner as EOperation)?.ETypeParameters;
+                case "eTypeArguments":
+                    return (owner as EGenericType)?.ETypeArguments;
                 case "eBounds":
                     return (owner as ETypeParameter)?.EBounds;
                 default:
@@ -901,6 +1243,11 @@ namespace ECoreNetto.Resource
                     {
                         loadedResource.ClearContent();
                     }
+                }
+
+                if (firstIndex == 0)
+                {
+                    this.ResourceSet?.FailuresInCurrentLoad.Clear();
                 }
 
                 if (!this.isLoaded || firstIndex == 0)
@@ -1000,6 +1347,20 @@ namespace ECoreNetto.Resource
         internal void AddError(string message)
         {
             this.errors.Add(new Diagnostic(0, 0, this.URI?.AbsoluteUri ?? string.Empty, message));
+        }
+
+        /// <summary>
+        /// Records a warning <see cref="Diagnostic"/> that was encountered while loading the resource.
+        /// </summary>
+        /// <param name="message">
+        /// The message describing the issue.
+        /// </param>
+        /// <remarks>
+        /// The diagnostic is exposed through <see cref="Warnings"/>. It has no line and column.
+        /// </remarks>
+        internal void AddWarning(string message)
+        {
+            this.warnings.Add(new Diagnostic(0, 0, this.URI?.AbsoluteUri ?? string.Empty, message));
         }
 
         /// <summary>

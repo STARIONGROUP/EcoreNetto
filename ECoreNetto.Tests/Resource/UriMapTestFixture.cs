@@ -76,6 +76,25 @@ namespace ECoreNetto.Tests.Resource
             Assert.That(this.LoadSuperType($"{address}#//Base").Identifier, Is.EqualTo("base.ecore#//Base"));
         }
 
+        [Test]
+        public void Verify_that_a_feature_and_an_element_inside_an_annotation_are_found_in_a_mapped_file()
+        {
+            this.WriteFile(
+                "base.ecore",
+                "<eClassifiers xsi:type=\"ecore:EClass\" name=\"T\">" +
+                "<eAnnotations source=\"d\"><contents xsi:type=\"ecore:EReference\" name=\"in\"/></eAnnotations>" +
+                "<eStructuralFeatures xsi:type=\"ecore:EAttribute\" name=\"f\"/></eClassifiers>");
+            this.Map(BaseAddress, "base.ecore");
+
+            var package = this.CreateMain($"<eAnnotations source=\"s\" references=\"{BaseAddress}#//T/f {BaseAddress}#//T/%d%/in\"/>").Load(null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(package.EAnnotations.Single().References.Cast<ENamedElement>().Select(x => x.Name), Is.EqualTo(new[] { "f", "in" }));
+                Assert.That(this.resourceSet.Resources.SelectMany(x => x.Errors), Is.Empty);
+            });
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void Verify_that_the_longest_matching_address_is_used(bool longestFirst)

@@ -77,12 +77,12 @@ namespace ECoreNetto
         /// <summary>
         /// Gets the upper bound of this generic type (the <c>? extends X</c> part of a wildcard), or null.
         /// </summary>
-        public EGenericType? EUpperBound { get; private set; }
+        public EGenericType? EUpperBound { get; internal set; }
 
         /// <summary>
         /// Gets the lower bound of this generic type (the <c>? super X</c> part of a wildcard), or null.
         /// </summary>
-        public EGenericType? ELowerBound { get; private set; }
+        public EGenericType? ELowerBound { get; internal set; }
 
         /// <summary>
         /// Instantiate new <see cref="EGenericType"/> children from the current node of the <see cref="XmlNode"/>
@@ -137,13 +137,13 @@ namespace ECoreNetto
             var classifierReference = this.QueryReferences("eClassifier").LastOrDefault();
             if (classifierReference != null)
             {
-                this.EClassifier = this.EResource.GetEObject<EClassifier>(classifierReference);
+                this.EClassifier = this.EResource.ResolveReference<EClassifier>(this, classifierReference);
             }
 
             var typeParameterReference = this.QueryReferences("eTypeParameter").LastOrDefault();
             if (typeParameterReference != null)
             {
-                this.ETypeParameter = this.EResource.GetEObject<ETypeParameter>(typeParameterReference);
+                this.ETypeParameter = this.EResource.ResolveReference<ETypeParameter>(this, typeParameterReference);
             }
 
             this.EUpperBound?.SetProperties();

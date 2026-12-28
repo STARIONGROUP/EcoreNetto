@@ -34,7 +34,10 @@ namespace ECoreNetto
         /// <summary>
         /// Gets the containing <see cref="EOperation"/>
         /// </summary>
-        public EOperation EOperation => (EOperation)this.EContainer!;
+        /// <remarks>
+        /// This is null when this element is in the <see cref="EAnnotation.Contents"/> of an <see cref="EAnnotation"/>
+        /// </remarks>
+        public EOperation EOperation => (this.EContainer as EOperation)!;
 
         /// <summary>
         /// Build the EModelElement.Identifier property
@@ -44,7 +47,7 @@ namespace ECoreNetto
         /// </returns>
         protected override string BuildIdentifier()
         {
-            return $"{this.EOperation.Identifier}/{this.Name}";
+            return this.BuildPathKey().ToString();
         }
 
         /// <summary>
@@ -55,7 +58,7 @@ namespace ECoreNetto
         /// </returns>
         internal override IdentifierKey BuildIdentifierKey()
         {
-            return this.EOperation.QueryIdentifierKey().Append(this.Name);
+            return this.BuildPathKey();
         }
     }
 }

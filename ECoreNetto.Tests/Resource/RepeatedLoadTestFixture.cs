@@ -18,6 +18,10 @@ namespace ECoreNetto.Tests.Resource
 
     using ECoreNetto.Resource;
 
+    using Microsoft.Extensions.Logging;
+
+    using Moq;
+
     using NUnit.Framework;
 
     /// <summary>
@@ -311,6 +315,82 @@ namespace ECoreNetto.Tests.Resource
             RunOnThread(LargeStackInKilobytes, () => resources[0].Load(null));
 
             Assert.That(resources.All(x => x.IsLoaded()), Is.True);
+        }
+
+        [Test]
+        public void Verify_that_a_long_chain_of_files_through_annotations_is_loaded_up_to_the_file_that_is_nested_too_deeply()
+        {
+            const int NumberOfFiles = 800;
+
+            for (var index = 0; index < NumberOfFiles; index++)
+            {
+                var reference = $"<contents xsi:type=\"ecore:EReference\" name=\"r\" eType=\"f{index + 1}.ecore#//A\"/>";
+
+                this.CreateResource($"f{index}", Class("A") + (index == NumberOfFiles - 1 ? string.Empty : $"<eAnnotations source=\"s\">{reference}{reference}</eAnnotations>"));
+            }
+
+            var resources = this.resourceSet.Resources;
+
+            RunOnThread(SmallStackInKilobytes, () => resources[0].Load(null));
+
+            var numberOfLoadedFiles = resources.TakeWhile(x => x.IsLoaded()).Count();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(numberOfLoadedFiles, Is.InRange(1, NumberOfFiles - 1));
+                Assert.That(resources.Skip(numberOfLoadedFiles).Any(x => x.IsLoaded()), Is.False);
+                Assert.That(resources.Take(numberOfLoadedFiles - 1).SelectMany(x => x.Errors), Is.Empty);
+
+                // both references to the file that could not be loaded
+                Assert.That(resources[numberOfLoadedFiles - 1].Errors.Select(x => x.Message), Has.Exactly(2).Contains("nested too deeply"));
+            });
+        }
+
+        [Test]
+        public void Verify_that_files_that_can_not_be_loaded_and_refer_to_each_other_from_annotations_are_read_once([Values] bool isEachFileFailing)
+        {
+            const int NumberOfFiles = 8;
+
+            var logger = new Mock<ILogger>();
+            logger.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+            var loggerFactory = new Mock<ILoggerFactory>();
+            loggerFactory.Setup(x => x.CreateLogger(It.IsAny<string>())).Returns(logger.Object);
+            this.resourceSet = new ResourceSet(loggerFactory.Object);
+
+            for (var index = 0; index < NumberOfFiles; index++)
+            {
+                // either each file refers to all others, or only to the files after it
+                var references = Enumerable.Range(0, NumberOfFiles)
+                    .Where(x => isEachFileFailing ? x != index : x > index)
+                    .Select(x => $"<contents xsi:type=\"ecore:EReference\" name=\"r{x}\" eType=\"f{x}.ecore#//A\"/>");
+
+                var failure = isEachFileFailing || index > 0 ? UnresolvedReference : string.Empty;
+
+                this.CreateResource($"f{index}", $"{Class("A")}<eAnnotations source=\"s\">{string.Concat(references)}</eAnnotations>{failure}");
+            }
+
+            var resource = this.resourceSet.Resources[0];
+
+            if (isEachFileFailing)
+            {
+                Assert.That(() => resource.Load(null), Throws.InvalidOperationException);
+            }
+            else
+            {
+                resource.Load(null);
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(logger.Invocations.Count(x => x.Arguments.Any(argument => argument?.ToString() == "start parsing Ecore file")), Is.EqualTo(NumberOfFiles));
+                Assert.That(resource.IsLoaded(), Is.Not.EqualTo(isEachFileFailing));
+                Assert.That(resource.Errors.Count(x => x.Message.Contains(".ecore#//A' could not be resolved")), Is.EqualTo(NumberOfFiles - 1));
+                Assert.That(resource.Errors.Select(x => x.Message), Is.All.Contains("DoesNotExist"));
+
+                // the cause is in the message once, and not once for each file
+                Assert.That(resource.Errors.Select(x => x.Message.Split("could not be loaded").Length), Is.All.LessThanOrEqualTo(2));
+                Assert.That(this.resourceSet.FailuresInCurrentLoad, Is.Empty);
+            });
         }
 
         [Test]

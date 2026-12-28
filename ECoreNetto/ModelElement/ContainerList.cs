@@ -11,6 +11,7 @@ namespace ECoreNetto
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
 
     using ECoreNetto.Utils;
 
@@ -91,9 +92,9 @@ namespace ECoreNetto
                 throw new ArgumentNullException(nameof(objects));
             }
 
-            foreach (var @object in objects)
+            // a copy, because an object is removed from its previous list, and that can be the list that is added
+            foreach (var @object in objects.ToList())
             {
-                @object.EContainer = this.container;
                 this.Add(@object);
             }
         }
@@ -127,7 +128,13 @@ namespace ECoreNetto
                     throw new ArgumentNullException(nameof(value));
                 }
 
-                if (this.Contains(value) && base[index] != value)
+                // removing the object from this list first would move the objects after it, and overwrite the next one
+                if (base[index] == value)
+                {
+                    return;
+                }
+
+                if (this.Contains(value))
                 {
                     throw new InvalidOperationException($"The added item already exists {value}.");
                 }

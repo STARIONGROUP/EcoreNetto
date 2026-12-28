@@ -90,7 +90,10 @@ namespace ECoreNetto
         /// <summary>
         /// Gets the containing <see cref="EPackage"/>
         /// </summary>
-        public EPackage EPackage => (EPackage)this.EContainer!;
+        /// <remarks>
+        /// This is null when this element is in the <see cref="EAnnotation.Contents"/> of an <see cref="EAnnotation"/>
+        /// </remarks>
+        public EPackage EPackage => (this.EContainer as EPackage)!;
 
         /// <summary>
         /// Gets the hierarchy of  containing <see cref="EPackage"/>
@@ -230,7 +233,7 @@ namespace ECoreNetto
         /// </returns>
         protected override string BuildIdentifier()
         {
-            return $"{this.EPackage.Identifier}/{this.Name}";
+            return this.BuildPathKey().ToString();
         }
 
         /// <summary>
@@ -241,7 +244,7 @@ namespace ECoreNetto
         /// </returns>
         internal override IdentifierKey BuildIdentifierKey()
         {
-            return this.EPackage.QueryIdentifierKey().Append(this.Name);
+            return this.BuildPathKey();
         }
     }
 }

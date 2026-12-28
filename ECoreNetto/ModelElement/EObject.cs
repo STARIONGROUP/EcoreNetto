@@ -496,6 +496,45 @@ namespace ECoreNetto
         }
 
         /// <summary>
+        /// Queries the name of the type of a child element, that has to be in the file because the kind of the child depends on it
+        /// </summary>
+        /// <param name="reader">
+        /// The <see cref="XmlNode"/> of the child element
+        /// </param>
+        /// <returns>
+        /// The name of the type, such as <c>ecore:EClass</c>
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when the child element has no type. The issue is recorded in <see cref="Resource.Resource.Errors"/> before the load
+        /// is aborted.
+        /// </exception>
+        private protected string QueryChildTypeName(XmlNode reader)
+        {
+            var typeAttribute = reader.Attributes["xsi:type"];
+
+            if (typeAttribute != null)
+            {
+                return typeAttribute.Value;
+            }
+
+            var description = string.Empty;
+
+            foreach (var attributeName in new[] { "name", "href" })
+            {
+                var attribute = reader.Attributes[attributeName];
+
+                if (attribute != null)
+                {
+                    description = $" with the {attributeName} '{attribute.Value}'";
+                }
+            }
+
+            var message = $"The element '{reader.Name}'{description} in '{this.Identifier}' has no type (xsi:type).";
+            this.EResource.AddError(message);
+            throw new InvalidOperationException(message);
+        }
+
+        /// <summary>
         /// Instantiate new <see cref="EObject"/> from the current node of the <see cref="XmlReader"/>
         /// </summary>
         /// <param name="reader">The <see cref="XmlReader"/></param>

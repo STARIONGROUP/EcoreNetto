@@ -92,6 +92,12 @@ namespace ECoreNetto.Resource
         internal List<Resource> ResourcesInCurrentLoad { get; } = new List<Resource>();
 
         /// <summary>
+        /// Gets the resources that could not be loaded since the start of the outermost load that is in progress, with the message
+        /// of the cause. It is empty when nothing is being loaded.
+        /// </summary>
+        internal Dictionary<Resource, string> FailuresInCurrentLoad { get; } = new Dictionary<Resource, string>();
+
+        /// <summary>
         /// Creates a new resource, of the appropriate type, and returns it.
         /// </summary>
         /// <param name="uri">

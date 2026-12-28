@@ -103,7 +103,7 @@ namespace ECoreNetto
         /// </returns>
         protected override string BuildIdentifier()
         {
-            return $"{this.EContainer!.Identifier}/{this.Name}";
+            return this.BuildPathKey().ToString();
         }
 
         /// <summary>
@@ -114,7 +114,7 @@ namespace ECoreNetto
         /// </returns>
         internal override IdentifierKey BuildIdentifierKey()
         {
-            return ((ENamedElement)this.EContainer!).QueryIdentifierKey().Append(this.Name);
+            return this.BuildPathKey();
         }
     }
 }

@@ -10,6 +10,7 @@
 namespace ECoreNetto
 {
     using System;
+    using System.Linq;
     using System.Xml;
 
     using ECoreNetto.Utils;
@@ -134,6 +135,34 @@ namespace ECoreNetto
         internal virtual IdentifierKey BuildIdentifierKey()
         {
             return this.BuildIdentifier();
+        }
+
+        /// <summary>
+        /// Builds the <see cref="IdentifierKey"/> of the path: the path of the container, followed by the name
+        /// </summary>
+        /// <returns>
+        /// The <see cref="IdentifierKey"/>
+        /// </returns>
+        /// <remarks>
+        /// The <see cref="EAnnotation.Contents"/> of an <see cref="EAnnotation"/> can have elements of different kinds with the same
+        /// name. These are counted together, as EMF does, so that the number is the same as in a reference.
+        /// </remarks>
+        private protected IdentifierKey BuildPathKey()
+        {
+            if (this.EContainer is EAnnotation annotation)
+            {
+                var path = annotation.QueryIdentifierKey().Append(this.Name);
+                var position = annotation.Contents.TakeWhile(x => x != this).OfType<ENamedElement>().Count(x => x.Name == this.Name);
+
+                if (position > 0)
+                {
+                    path = path.WithSuffix($".{position}");
+                }
+
+                return path;
+            }
+
+            return ((ENamedElement)this.EContainer!).QueryIdentifierKey().Append(this.Name);
         }
 
         /// <summary>

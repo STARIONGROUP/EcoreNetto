@@ -41,7 +41,10 @@ namespace ECoreNetto
         /// <summary>
         /// Gets the containing <see cref="EEnum"/>
         /// </summary>
-        public EEnum EEnum => (EEnum)this.EContainer!;
+        /// <remarks>
+        /// This is null when this element is in the <see cref="EAnnotation.Contents"/> of an <see cref="EAnnotation"/>
+        /// </remarks>
+        public EEnum EEnum => (this.EContainer as EEnum)!;
 
         /// <summary>
         /// Gets or sets int value of an enumerator.
@@ -80,7 +83,7 @@ namespace ECoreNetto
         /// <returns>The identifier</returns>
         protected override string BuildIdentifier()
         {
-            return $"{this.EEnum.Identifier}/{this.Name}";
+            return this.BuildPathKey().ToString();
         }
 
         /// <summary>
@@ -91,7 +94,7 @@ namespace ECoreNetto
         /// </returns>
         internal override IdentifierKey BuildIdentifierKey()
         {
-            return this.EEnum.QueryIdentifierKey().Append(this.Name);
+            return this.BuildPathKey();
         }
     }
 }
