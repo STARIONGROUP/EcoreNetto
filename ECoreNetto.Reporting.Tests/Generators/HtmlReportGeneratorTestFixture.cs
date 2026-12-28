@@ -197,6 +197,32 @@ namespace ECoreNetto.Tools.Tests.Generators
         }
 
         [Test]
+        public void Verify_that_a_data_type_with_only_an_instance_type_name_is_a_primitive_type()
+        {
+            var modelFileInfo = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "instance-type-name.ecore"));
+
+            File.WriteAllText(
+                modelFileInfo.FullName,
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="p" nsURI="http://p" nsPrefix="p">
+                  <eClassifiers xsi:type="ecore:EDataType" name="Names" instanceTypeName="java.util.List&lt;java.lang.String>"/>
+                  <eClassifiers xsi:type="ecore:EDataType" name="Other"/>
+                </ecore:EPackage>
+                """);
+
+            var html = this.htmlReportGenerator.GenerateReport(modelFileInfo);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(html, Does.Contain("Names [Primitive Type]"));
+                Assert.That(html, Does.Contain("<td>java.util.List</td>"));
+                Assert.That(html, Does.Not.Contain("Other [Primitive Type]"));
+            });
+        }
+
+        [Test]
         public void Verify_that_combined_report_methods_throw_when_arguments_are_null()
         {
             FileInfo? modelFileInfo = null;

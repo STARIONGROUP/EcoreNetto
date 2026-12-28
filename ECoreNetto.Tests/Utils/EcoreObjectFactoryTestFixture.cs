@@ -150,6 +150,16 @@ namespace ECoreNetto.Tests.Utils
         }
 
         [Test]
+        public void Verify_that_EFeatureMapEntry_has_the_name_of_its_Java_class()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(this.factory.EFeatureMapEntry.InstanceClassName, Is.EqualTo("org.eclipse.emf.ecore.util.FeatureMap$Entry"));
+                Assert.That(this.factory.EFeatureMapEntry.InstanceTypeName, Is.EqualTo("org.eclipse.emf.ecore.util.FeatureMap$Entry"));
+            });
+        }
+
+        [Test]
         public void Verify_that_created_instances_reference_the_provided_resource()
         {
             Assert.Multiple(() =>

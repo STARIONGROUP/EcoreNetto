@@ -49,6 +49,16 @@ namespace ECoreNetto
         public bool ID { get; private set; }
 
         /// <summary>
+        /// Gets a value indicating whether this <see cref="EAttribute"/> can have more than one value
+        /// </summary>
+        /// <remarks>
+        /// The value is calculated from the <see cref="ETypedElement.UpperBound"/> and the type. As in EMF, an attribute with a type
+        /// for the entries of a feature map, such as <c>EFeatureMapEntry</c>, always can have more than one value. An attribute
+        /// <c>many</c> in an .ecore file is ignored.
+        /// </remarks>
+        public override bool Many => base.Many || this.EType is { InstanceClassName: ECoreNetto.EClassifier.FeatureMapEntryClassName };
+
+        /// <summary>
         /// Read the attributes of the current node
         /// </summary>
         internal override void SetProperties()
