@@ -162,6 +162,22 @@ namespace ECoreNetto.Tests.Resource
             Assert.That(() => resource.Load(null), Throws.InvalidOperationException.With.Message.Contains("could not be resolved to a 'EReference'; it resolved to 'EOperation'"));
         }
 
+        [TestCase("#//A/none", "my main", "#//A/none")]
+        [TestCase("#/0/A/none", "main.ecore", "#/0/A/none")]
+        [TestCase("#/1/A", "main.ecore", "#/1/A")]
+        [TestCase("#missing-id", "main.ecore", "#missing-id")]
+        [TestCase("other#//A", "main.ecore", "other#//A")]
+        public void Verify_that_a_reference_without_a_file_with_an_extension_that_does_not_exist_is_recorded_as_an_error(string reference, string fileName, string expected)
+        {
+            var package = this.Load(fileName, $"{Classifiers}<eAnnotations source=\"s\" references=\"{reference}\"/>");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(package.EAnnotations.Single().References, Is.Empty);
+                Assert.That(package.EResource.Errors.Single().Message, Does.Contain($"{expected}' could not be resolved in resource '{package.EResource.URI}'"));
+            });
+        }
+
         [TestCase("other#//A/same")]
         [TestCase("some-id")]
         public void Verify_that_a_reference_to_something_else_is_not_searched_in_the_file_itself(string reference)

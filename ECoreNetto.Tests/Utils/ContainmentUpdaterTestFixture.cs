@@ -198,6 +198,73 @@ namespace ECoreNetto.Tests.Utils
         }
 
         [Test]
+        public void Verify_that_an_object_that_is_set_at_its_own_position_stays_in_the_list([Values(0, 1)] int index)
+        {
+            var eClass = new EClass(this.resource) { Name = "Generic" };
+            var first = new ETypeParameter(this.resource) { Name = "S" };
+            var second = new ETypeParameter(this.resource) { Name = "T" };
+            eClass.ETypeParameters.Add(first);
+            eClass.ETypeParameters.Add(second);
+
+            var package = new EPackage(this.resource) { Name = "Pkg" };
+            var otherClass = new EClass(this.resource) { Name = "Other" };
+            package.EClassifiers.Add(eClass);
+            package.EClassifiers.Add(otherClass);
+
+            eClass.ETypeParameters[index] = eClass.ETypeParameters[index];
+            package.EClassifiers[index] = package.EClassifiers[index];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(eClass.ETypeParameters, Is.EqualTo(new[] { first, second }));
+                Assert.That(eClass.ETypeParameters.Select(x => x.EContainer), Is.All.SameAs(eClass));
+                Assert.That(package.EClassifiers, Is.EqualTo(new[] { eClass, otherClass }));
+                Assert.That(package.EClassifiers.Select(x => x.EContainer), Is.All.SameAs(package));
+            });
+        }
+
+        [Test]
+        public void Verify_that_an_object_that_is_set_at_a_position_replaces_the_object_and_leaves_its_previous_container()
+        {
+            var eClass = new EClass(this.resource) { Name = "Generic" };
+            var otherClass = new EClass(this.resource) { Name = "Other" };
+            var first = new ETypeParameter(this.resource) { Name = "S" };
+            var second = new ETypeParameter(this.resource) { Name = "T" };
+            var moved = new ETypeParameter(this.resource) { Name = "U" };
+            eClass.ETypeParameters.Add(first);
+            eClass.ETypeParameters.Add(second);
+            otherClass.ETypeParameters.Add(moved);
+
+            eClass.ETypeParameters[0] = moved;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(eClass.ETypeParameters, Is.EqualTo(new[] { moved, second }));
+                Assert.That(moved.EContainer, Is.SameAs(eClass));
+                Assert.That(otherClass.ETypeParameters, Is.Empty);
+            });
+        }
+
+        [Test]
+        public void Verify_that_an_object_can_not_be_set_at_an_invalid_position_or_at_a_second_position()
+        {
+            var eClass = new EClass(this.resource) { Name = "Generic" };
+            var first = new ETypeParameter(this.resource) { Name = "S" };
+            var second = new ETypeParameter(this.resource) { Name = "T" };
+            eClass.ETypeParameters.Add(first);
+            eClass.ETypeParameters.Add(second);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(() => eClass.ETypeParameters[1] = first, Throws.InvalidOperationException);
+                Assert.That(() => eClass.ETypeParameters[0] = null!, Throws.ArgumentNullException);
+                Assert.That(() => eClass.ETypeParameters[-1] = first, Throws.InstanceOf<System.ArgumentOutOfRangeException>());
+                Assert.That(() => eClass.ETypeParameters[2] = first, Throws.InstanceOf<System.ArgumentOutOfRangeException>());
+                Assert.That(eClass.ETypeParameters, Is.EqualTo(new[] { first, second }));
+            });
+        }
+
+        [Test]
         public void Verify_that_an_ETypeParameter_is_moved_from_a_class_to_an_operation_and_back()
         {
             var eClass = new EClass(this.resource) { Name = "Owner" };

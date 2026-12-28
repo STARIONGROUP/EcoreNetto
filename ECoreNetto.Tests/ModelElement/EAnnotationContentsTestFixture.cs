@@ -331,6 +331,10 @@ namespace ECoreNetto.Tests.ModelElement
         [TestCase("""<contents xsi:type="ecore:EClass" name="x" eSuperTypes="#//Nope"/>""", "//Nope")]
         [TestCase("""<contents xsi:type="ecore:EClass" name="x"><eStructuralFeatures xsi:type="ecore:EReference" name="y" eType="#//Nope"/></contents>""", "//Nope")]
         [TestCase("""<contents xsi:type="ecore:EGenericType" eClassifier="#//Nope"/>""", "//Nope")]
+        [TestCase("""<contents xsi:type="ecore:EReference" name="x"><eGenericType eClassifier="#//Nope"/></contents>""", "//Nope")]
+        [TestCase("""<contents xsi:type="ecore:EOperation" name="x"><eGenericExceptions eClassifier="#//Nope"/></contents>""", "//Nope")]
+        [TestCase("""<contents xsi:type="ecore:ETypeParameter" name="x"><eBounds eClassifier="#//Nope"/></contents>""", "//Nope")]
+        [TestCase("""<contents xsi:type="ecore:EClass" name="x"><eGenericSuperTypes eClassifier="#//B"><eTypeArguments><eUpperBound eClassifier="#//Nope"/></eTypeArguments></eGenericSuperTypes></contents>""", "//Nope")]
         [TestCase("""<contents xsi:type="ecore:EGenericType" eTypeParameter="#//B/T"/>""", "//B/T")]
         public void Verify_that_a_reference_of_the_contents_that_does_not_exist_is_recorded_and_does_not_stop_the_load(string contents, string expected)
         {
@@ -643,6 +647,98 @@ namespace ECoreNetto.Tests.ModelElement
                 Assert.That(((EReference)package.EAnnotations.Single().Contents[0]).EType!.Name, Is.EqualTo("X"));
                 Assert.That(resource.Errors.Single().Message, Does.Contain("badreference.ecore#//Y"));
             });
+        }
+
+        [TestCase("""<eClassifiers xsi:type="ecore:EClass" name="X" eSuperTypes="#//E"/><eClassifiers xsi:type="ecore:EEnum" name="E"/>""", "it resolved to 'EEnum'")]
+        [TestCase("""<eClassifiers xsi:type="ecore:EClass" name="X" eSuperTypes="notxml.ecore#//Y"/>""", "Unexpected end of file")]
+        [TestCase("""<eClassifiers xsi:type="ecore:EClass" name="X" eSuperTypes="#//Nope"/><eAnnotations source="s" references="#//Unrelated"/>""", "//Nope")]
+        public void Verify_that_every_reference_to_a_file_that_can_not_be_loaded_has_the_cause(string contents, string expected)
+        {
+            this.WriteFilesThatCanNotBeLoaded();
+            this.WriteFile("failing.ecore", contents);
+
+            var package = this.Load(
+                "m.ecore",
+                """
+                <eAnnotations source="s">
+                  <contents xsi:type="ecore:EReference" name="x" eType="failing.ecore#//X"/>
+                  <contents xsi:type="ecore:EReference" name="y" eType="failing.ecore#//X"/>
+                </eAnnotations>
+                """);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(package.EResource.Errors.Count(), Is.EqualTo(2));
+                Assert.That(package.EResource.Errors.Select(x => x.Message), Is.All.Contains("'failing.ecore#//X' could not be resolved").And.All.Contains(expected));
+                Assert.That(package.EResource.Errors.Select(x => x.Message), Has.None.Contains("Unrelated"));
+            });
+        }
+
+        [Test]
+        public void Verify_that_a_file_that_can_not_be_loaded_stops_the_load_when_an_annotation_refers_to_it_first()
+        {
+            this.WriteFilesThatCanNotBeLoaded();
+
+            var resource = this.CreateResource(
+                "m.ecore",
+                """
+                <eAnnotations source="s"><eAnnotations source="n" references="notxml.ecore#//X"/></eAnnotations>
+                <eClassifiers xsi:type="ecore:EClass" name="A" eSuperTypes="notxml.ecore#//X"/>
+                """);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(() => resource.Load(null), Throws.InvalidOperationException.With.Message.Contains("notxml.ecore' could not be loaded").And.Message.Contains("Unexpected end of file"));
+                Assert.That(resource.IsLoaded(), Is.False);
+            });
+        }
+
+        [Test]
+        public void Verify_that_a_file_that_was_loaded_by_a_file_that_can_not_be_loaded_is_loaded_again()
+        {
+            this.WriteFile("badgood.ecore", """<eClassifiers xsi:type="ecore:EClass" name="X" eSuperTypes="good.ecore#//Good #//Nope"/>""");
+            this.WriteFile("good.ecore", """<eClassifiers xsi:type="ecore:EClass" name="Good"><eStructuralFeatures xsi:type="ecore:EReference" name="g" eOpposite="m.ecore#//Before/b"/></eClassifiers>""");
+
+            var package = this.Load(
+                "m.ecore",
+                """
+                <eAnnotations source="s"><eAnnotations source="n" references="badgood.ecore#//X"/></eAnnotations>
+                <eClassifiers xsi:type="ecore:EClass" name="Before" eSuperTypes="good.ecore#//Good">
+                  <eStructuralFeatures xsi:type="ecore:EReference" name="b" eOpposite="good.ecore#//Good/g"/>
+                </eClassifiers>
+                """);
+
+            var resources = package.EResource.ResourceSet!.Resources;
+            var goodResource = resources.Single(x => x.URI.LocalPath.EndsWith($"{Path.DirectorySeparatorChar}good.ecore", StringComparison.Ordinal));
+            var before = (EClass)package.EClassifiers.Single();
+            var good = (EClass)((EPackage)goodResource.Contents.Single()).EClassifiers.Single();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(resources, Has.Count.EqualTo(3));
+                Assert.That(resources.Where(x => !x.IsLoaded()).Select(x => Path.GetFileName(x.URI.LocalPath)), Is.EqualTo(new[] { "badgood.ecore" }));
+                Assert.That(before.ESuperTypes.Single(), Is.SameAs(good));
+                Assert.That(((EReference)before.EStructuralFeatures[0]).EOpposite, Is.SameAs(good.EStructuralFeatures[0]));
+                Assert.That(((EReference)good.EStructuralFeatures[0]).EOpposite, Is.SameAs(before.EStructuralFeatures[0]));
+                Assert.That(package.EResource.Errors.Count(), Is.EqualTo(1));
+            });
+        }
+
+        [Test]
+        public void Verify_that_elements_without_a_name_and_annotations_without_a_source_are_counted()
+        {
+            var package = this.Load(
+                "m.ecore",
+                """
+                <eAnnotations source="d"><contents xsi:type="ecore:EDataType"/><contents xsi:type="ecore:EClass"/></eAnnotations>
+                <eAnnotations/>
+                <eAnnotations/>
+                <eAnnotations source="refs" references="#//%d%/% #//%d%/%.1 #//%%% #//%%%.1"/>
+                """);
+
+            var annotations = package.EAnnotations;
+
+            Assert.That(annotations[3].References, Is.EqualTo(new[] { annotations[0].Contents[0], annotations[0].Contents[1], annotations[1], annotations[2] }));
         }
 
         [TestCase("""<contents xsi:type="ecore:EReference" name="x" lowerBound="a"/>""", "malformed integer value 'a'")]

@@ -128,7 +128,13 @@ namespace ECoreNetto
                     throw new ArgumentNullException(nameof(value));
                 }
 
-                if (this.Contains(value) && base[index] != value)
+                // removing the object from this list first would move the objects after it, and overwrite the next one
+                if (base[index] == value)
+                {
+                    return;
+                }
+
+                if (this.Contains(value))
                 {
                     throw new InvalidOperationException($"The added item already exists {value}.");
                 }

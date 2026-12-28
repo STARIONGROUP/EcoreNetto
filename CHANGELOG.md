@@ -12,6 +12,8 @@ The packages are versioned independently, so the changes are grouped by package.
 - [Add] resolve references to an annotation, to an element inside it and to one of its details, such as `#//Namespace/%duplicates%/ownedMember`. A detail is an `EStringToStringMapEntry`; fixes #143
 - [Add] resolve references to a generic type, such as `#//Class/feature/@eGenericType` and `@eTypeArguments.0`; #143
 - [Update] a classifier or feature without an `xsi:type`, and an annotation with the same detail key twice, stop the load with an `InvalidOperationException` that names the element, and are recorded in `Resource.Errors`. They gave a `NullReferenceException` and an `ArgumentException` before; #143
+- [Fix] record an error for every reference that can't be resolved, also for a reference without the name of a file, such as the `xmi:id` in `#missing-id`, and in a file without an extension; #143
+- [Fix] an object that is set at the position it already has in a `ContainerList` stays there, and the next object is no longer lost; #143
 - [Fix] `ContainerList.AddRange` removes the objects from their previous list, and a type parameter or generic type can be moved to another container. The first left them in both lists, the second threw an exception; #143
 - [Fix] resolve the references of an annotation to features and operations, such as `#//Element/ownedElement`. `EAnnotation.References` did not have them, and each one was recorded as an error; fixes #143
 - [Fix] resolve a reference with a number to a feature with the same name as an operation, such as `#//Package/ownedType.1`. The load stopped before; fixes #143

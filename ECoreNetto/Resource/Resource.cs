@@ -62,11 +62,6 @@ namespace ECoreNetto.Resource
         private readonly HashSet<Resource> referencedResources = new HashSet<Resource>();
 
         /// <summary>
-        /// The resources that could not be loaded while this resource is being loaded
-        /// </summary>
-        private readonly HashSet<Resource> failedResources = new HashSet<Resource>();
-
-        /// <summary>
         /// a list of errors that may be populated during loading of the <see cref="Resource"/>
         /// </summary>
         private readonly List<Diagnostic> errors;
@@ -387,7 +382,9 @@ namespace ECoreNetto.Resource
 
                 if (localResolved == null)
                 {
-                    this.logger.LogTrace("EObject using uri fragment '{0}' could not be resolved", uriFragment);
+                    var message = $"The reference '{uriFragment}' could not be resolved in resource '{this.URI}'.";
+                    this.AddError(message);
+                    this.logger.LogTrace(message);
                 }
 
                 return localResolved;
@@ -527,25 +524,22 @@ namespace ECoreNetto.Resource
 
                 resource ??= this.ResourceSet.CreateResource(resourceUri);
 
-                // an annotation can have many references to the same file, that is not read again for each of them
-                if (this.failedResources.Contains(resource))
+                // annotations in many files can refer to the same file, that is not read again for each of them
+                if (this.ResourceSet.FailuresInCurrentLoad.TryGetValue(resource, out var cause))
                 {
-                    var causes = string.Join(" ", resource.Errors.Select(x => x.Message));
-
-                    throw new InvalidOperationException($"The file '{resourceUri.LocalPath}' could not be loaded. {causes}");
+                    // the inner exception only has the cause, so that the message does not grow with each file that fails because of it
+                    throw new InvalidOperationException($"The file '{resourceUri.LocalPath}' could not be loaded. {cause}", new InvalidOperationException(cause));
                 }
 
-                // a finally and not a catch that throws the exception again, because many files can refer to each other in a chain
+                // the failure is stored by the filter, that never catches the exception: many files can refer to each other in a chain,
+                // and the exception would be thrown again for each of them
                 try
                 {
                     resource.Load(null);
                 }
-                finally
+                catch (Exception exception) when (this.RememberFailure(resource, exception))
                 {
-                    if (this.isLoading && !resource.isLoaded)
-                    {
-                        this.failedResources.Add(resource);
-                    }
+                    throw;
                 }
             }
 
@@ -555,6 +549,25 @@ namespace ECoreNetto.Resource
             }
 
             return resource;
+        }
+
+        /// <summary>
+        /// Remembers that a resource could not be loaded, until the end of the outermost load that is in progress
+        /// </summary>
+        /// <param name="resource">
+        /// The resource
+        /// </param>
+        /// <param name="exception">
+        /// The exception that stopped the load of the resource
+        /// </param>
+        /// <returns>
+        /// Always false, so that an exception filter does not catch the exception
+        /// </returns>
+        private bool RememberFailure(Resource resource, Exception exception)
+        {
+            this.ResourceSet!.FailuresInCurrentLoad[resource] = exception.GetBaseException().Message;
+
+            return false;
         }
 
         /// <summary>
@@ -1222,7 +1235,6 @@ namespace ECoreNetto.Resource
             finally
             {
                 this.isLoading = false;
-                this.failedResources.Clear();
 
                 if (!this.isLoaded)
                 {
@@ -1231,6 +1243,11 @@ namespace ECoreNetto.Resource
                     {
                         loadedResource.ClearContent();
                     }
+                }
+
+                if (firstIndex == 0)
+                {
+                    this.ResourceSet?.FailuresInCurrentLoad.Clear();
                 }
 
                 if (!this.isLoaded || firstIndex == 0)
