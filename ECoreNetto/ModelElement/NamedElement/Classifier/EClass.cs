@@ -182,7 +182,12 @@ namespace ECoreNetto
 
             foreach (var typeName in this.QueryReferences(EcoreSuperTypeKeyword))
             {
-                this.ESuperTypes.Add(this.EResource.GetEObject<EClass>(typeName));
+                var superType = this.EResource.ResolveReference<EClass>(this, typeName);
+
+                if (superType != null)
+                {
+                    this.ESuperTypes.Add(superType);
+                }
             }
 
             foreach (var genericSuperType in this.EGenericSuperTypes)
@@ -214,7 +219,7 @@ namespace ECoreNetto
 
             if (reader.Name == "eStructuralFeatures" && reader.NodeType == XmlNodeType.Element)
             {
-                var ecoreType = reader.Attributes["xsi:type"].Value;
+                var ecoreType = this.QueryChildTypeName(reader);
                 switch (ecoreType)
                 {
                     case "ecore:EReference":

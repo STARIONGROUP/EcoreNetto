@@ -9,6 +9,8 @@
 
 namespace ECoreNetto.Tests.Utils
 {
+    using System.Linq;
+
     using ECoreNetto.Resource;
     using ECoreNetto.Utils;
 
@@ -171,6 +173,134 @@ namespace ECoreNetto.Tests.Utils
                 Assert.That(enumA.ELiterals, Does.Not.Contain(literal));
                 Assert.That(enumB.ELiterals, Does.Contain(literal));
                 Assert.That(literal.EContainer, Is.SameAs(enumB));
+            });
+        }
+
+        [Test]
+        public void Verify_that_AddRange_moves_the_objects_from_their_previous_container()
+        {
+            var classA = new EClass(this.resource) { Name = "A" };
+            var classB = new EClass(this.resource) { Name = "B" };
+            var first = new EAttribute(this.resource) { Name = "first" };
+            var second = new EAttribute(this.resource) { Name = "second" };
+            classA.EStructuralFeatures.AddRange(new[] { first, second });
+
+            // the list that is added gets empty while its objects are moved
+            classB.EStructuralFeatures.AddRange(classA.EStructuralFeatures);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(classA.EStructuralFeatures, Is.Empty);
+                Assert.That(classB.EStructuralFeatures, Is.EqualTo(new[] { first, second }));
+                Assert.That(first.EContainer, Is.SameAs(classB));
+                Assert.That(() => classB.EStructuralFeatures.AddRange(null!), Throws.ArgumentNullException);
+            });
+        }
+
+        [Test]
+        public void Verify_that_an_ETypeParameter_is_moved_from_a_class_to_an_operation_and_back()
+        {
+            var eClass = new EClass(this.resource) { Name = "Owner" };
+            var operation = new EOperation(this.resource) { Name = "DoWork" };
+            var typeParameter = new ETypeParameter(this.resource) { Name = "T" };
+            eClass.ETypeParameters.Add(typeParameter);
+
+            operation.ETypeParameters.Add(typeParameter);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(eClass.ETypeParameters, Is.Empty);
+                Assert.That(operation.ETypeParameters, Does.Contain(typeParameter));
+            });
+
+            eClass.ETypeParameters.Add(typeParameter);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(operation.ETypeParameters, Is.Empty);
+                Assert.That(eClass.ETypeParameters, Does.Contain(typeParameter));
+            });
+        }
+
+        [Test]
+        public void Verify_that_an_EGenericType_is_removed_from_each_container_that_has_it_in_a_list()
+        {
+            var eClass = new EClass(this.resource) { Name = "Owner" };
+            var operation = new EOperation(this.resource) { Name = "DoWork" };
+            var typeParameter = new ETypeParameter(this.resource) { Name = "T" };
+            var parent = new EGenericType(this.resource);
+            var genericType = new EGenericType(this.resource);
+            var lists = new[] { eClass.EGenericSuperTypes, operation.EGenericExceptions, typeParameter.EBounds, parent.ETypeArguments };
+
+            foreach (var list in lists.Append(lists[0]))
+            {
+                list.Add(genericType);
+
+                Assert.That(lists.Where(x => x.Contains(genericType)), Is.EqualTo(new[] { list }));
+            }
+        }
+
+        [Test]
+        public void Verify_that_an_EGenericType_is_removed_from_each_container_that_has_it_in_a_property()
+        {
+            var attribute = new EAttribute(this.resource) { Name = "a" };
+            var parent = new EGenericType(this.resource);
+            attribute.EGenericType = new EGenericType(this.resource) { EContainer = attribute };
+            parent.EUpperBound = new EGenericType(this.resource) { EContainer = parent };
+            parent.ELowerBound = new EGenericType(this.resource) { EContainer = parent };
+
+            attribute.EGenericType.RemoveFromContainer();
+            parent.ELowerBound.RemoveFromContainer();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(attribute.EGenericType, Is.Null);
+                Assert.That(parent.ELowerBound, Is.Null);
+                Assert.That(parent.EUpperBound, Is.Not.Null);
+            });
+
+            parent.EUpperBound!.RemoveFromContainer();
+
+            Assert.That(parent.EUpperBound, Is.Null);
+        }
+
+        [Test]
+        public void Verify_that_the_EGenericType_of_an_EOperation_is_removed_when_it_is_moved()
+        {
+            var operation = new EOperation(this.resource) { Name = "DoWork" };
+            var exception = new EGenericType(this.resource);
+            var returnType = new EGenericType(this.resource) { EContainer = operation };
+            var other = new EGenericType(this.resource);
+            operation.EGenericExceptions.Add(exception);
+            operation.EGenericType = returnType;
+
+            other.ETypeArguments.Add(returnType);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(operation.EGenericType, Is.Null);
+                Assert.That(operation.EGenericExceptions, Is.EqualTo(new[] { exception }));
+                Assert.That(other.ETypeArguments, Is.EqualTo(new[] { returnType }));
+            });
+        }
+
+        [Test]
+        public void Verify_that_moving_an_exception_that_was_cleared_keeps_the_EGenericType_of_the_EOperation()
+        {
+            var operation = new EOperation(this.resource) { Name = "DoWork" };
+            var otherOperation = new EOperation(this.resource) { Name = "Other" };
+            var exception = new EGenericType(this.resource);
+            var returnType = new EGenericType(this.resource) { EContainer = operation };
+            operation.EGenericType = returnType;
+            operation.EGenericExceptions.Add(exception);
+            operation.EGenericExceptions.Clear();
+
+            otherOperation.EGenericExceptions.Add(exception);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(operation.EGenericType, Is.SameAs(returnType));
+                Assert.That(otherOperation.EGenericExceptions, Is.EqualTo(new[] { exception }));
             });
         }
 

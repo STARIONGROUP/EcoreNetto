@@ -11,6 +11,7 @@ namespace ECoreNetto
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
 
     using ECoreNetto.Utils;
 
@@ -91,9 +92,9 @@ namespace ECoreNetto
                 throw new ArgumentNullException(nameof(objects));
             }
 
-            foreach (var @object in objects)
+            // a copy, because an object is removed from its previous list, and that can be the list that is added
+            foreach (var @object in objects.ToList())
             {
-                @object.EContainer = this.container;
                 this.Add(@object);
             }
         }

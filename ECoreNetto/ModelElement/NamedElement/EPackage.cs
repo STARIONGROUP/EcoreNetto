@@ -50,11 +50,6 @@ namespace ECoreNetto
         private const string EcoreEnumKey = "ecore:EEnum";
 
         /// <summary>
-        /// The XSI type.
-        /// </summary>
-        private const string XsiType = "xsi:type";
-
-        /// <summary>
         /// The path that consists of the names of the super packages and of this <see cref="EPackage"/>, or null when this
         /// <see cref="EPackage"/> is not read from a file
         /// </summary>
@@ -108,9 +103,10 @@ namespace ECoreNetto
         /// Gets the super <see cref="EPackage"/>
         /// </summary>
         /// <remarks>
-        /// This may be null if this is the top <see cref="EPackage"/>
+        /// This may be null if this is the top <see cref="EPackage"/>, or if this <see cref="EPackage"/> is in the
+        /// <see cref="EAnnotation.Contents"/> of an <see cref="EAnnotation"/>
         /// </remarks>
-        public EPackage ESuperPackage => (EPackage)this.EContainer!;
+        public EPackage ESuperPackage => (this.EContainer as EPackage)!;
 
         /// <summary>
         /// Read the attributes of the current node
@@ -161,7 +157,7 @@ namespace ECoreNetto
                 return;
             }
 
-            var ecoreType = reader.Attributes[XsiType].Value;
+            var ecoreType = this.QueryChildTypeName(reader);
             switch (ecoreType)
             {
                 case EcoreClassKey:
@@ -195,16 +191,23 @@ namespace ECoreNetto
         protected override string BuildIdentifier()
         {
             var packageHierarchy = new List<string> { this.Name };
-            var superPackage = this.ESuperPackage;
+            var topPackage = this;
 
-            while (superPackage != null)
+            while (topPackage.ESuperPackage != null)
             {
-                packageHierarchy.Add(superPackage.Name);
-                superPackage = superPackage.ESuperPackage;
+                topPackage = topPackage.ESuperPackage;
+                packageHierarchy.Add(topPackage.Name);
             }
 
-            // the resource segment is the actual .ecore file name so cross-file references resolve
-            packageHierarchy[packageHierarchy.Count - 1] = $"{this.QueryResourceSegment()}#/";
+            if (topPackage.EContainer is EAnnotation)
+            {
+                packageHierarchy[packageHierarchy.Count - 1] = topPackage.BuildPathKey().ToString();
+            }
+            else
+            {
+                // the resource segment is the actual .ecore file name so cross-file references resolve
+                packageHierarchy[packageHierarchy.Count - 1] = $"{this.QueryResourceSegment()}#/";
+            }
 
             packageHierarchy.Reverse();
 
@@ -220,7 +223,11 @@ namespace ECoreNetto
         internal override IdentifierKey BuildIdentifierKey()
         {
             // the path has the names of the super packages, without the suffix that a duplicate name gets in the identifier
-            if (this.ESuperPackage == null)
+            if (this.EContainer is EAnnotation)
+            {
+                this.packagePath = this.BuildPathKey();
+            }
+            else if (this.ESuperPackage == null)
             {
                 this.packagePath = $"{this.QueryResourceSegment()}#/";
             }

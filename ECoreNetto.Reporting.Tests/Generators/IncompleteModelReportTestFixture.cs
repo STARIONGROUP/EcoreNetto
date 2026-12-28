@@ -77,6 +77,37 @@ namespace ECoreNetto.Reporting.Tests.Generators
         }
 
         [Test]
+        public void Verify_that_the_reports_are_made_of_a_class_with_a_super_type_inside_an_annotation()
+        {
+            File.WriteAllText(
+                this.modelFile.FullName,
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="p" nsURI="http://p" nsPrefix="p">
+                  <eClassifiers xsi:type="ecore:EClass" name="Listed" eSuperTypes="#//%d%/Hidden">
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="toHidden" eType="#//%d%/Hidden"/>
+                  </eClassifiers>
+                  <eAnnotations source="d"><contents xsi:type="ecore:EClass" name="Hidden"/></eAnnotations>
+                </ecore:EPackage>
+                """);
+
+            var excel = new FileInfo(Path.Combine(this.directory.FullName, "report.xlsx"));
+            var inspection = new FileInfo(Path.Combine(this.directory.FullName, "inspection.txt"));
+
+            new XlReportGenerator().GenerateReport(this.modelFile, excel);
+            new ModelInspector().GenerateReport(this.modelFile, inspection);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(new HtmlReportGenerator().GenerateReport(this.modelFile), Does.Contain("toHidden"));
+                Assert.That(new MarkdownReportGenerator().GenerateReport(this.modelFile), Does.Contain("toHidden"));
+                Assert.That(excel.Length, Is.GreaterThan(0));
+                Assert.That(File.ReadAllText(inspection.FullName), Does.Contain("reference type: 0:1"));
+            });
+        }
+
+        [Test]
         public void Verify_that_the_other_reports_are_made()
         {
             var excel = new FileInfo(Path.Combine(this.directory.FullName, "report.xlsx"));

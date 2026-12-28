@@ -35,6 +35,12 @@ namespace ECoreNetto.Utils
                 return;
             }
 
+            if (@object.EContainer is EAnnotation owner)
+            {
+                RemoveFromContainer(@object, owner);
+                return;
+            }
+
             if (@object is EAnnotation annotation)
             {
                 RemoveFromContainer(annotation);
@@ -77,7 +83,97 @@ namespace ECoreNetto.Utils
                 return;
             }
 
+            if (@object is ETypeParameter typeParameter)
+            {
+                RemoveFromContainer(typeParameter);
+                return;
+            }
+
+            if (@object is EGenericType genericType)
+            {
+                RemoveFromContainer(genericType);
+                return;
+            }
+
             throw new ArgumentException($"The subclass is not supported {@object.GetType()}");
+        }
+
+        /// <summary>
+        /// removes an <see cref="EObject"/> from the <see cref="EAnnotation"/> that contains it
+        /// </summary>
+        /// <param name="object">
+        /// the subject <see cref="EObject"/>
+        /// </param>
+        /// <param name="container">
+        /// the <see cref="EAnnotation"/>
+        /// </param>
+        private static void RemoveFromContainer(EObject @object, EAnnotation container)
+        {
+            if (container.Contents.Remove(@object))
+            {
+                return;
+            }
+
+            if (@object is EAnnotation annotation)
+            {
+                container.EAnnotations.Remove(annotation);
+            }
+
+            if (@object is EStringToStringMapEntry entry)
+            {
+                container.RemoveDetail(entry);
+            }
+        }
+
+        /// <summary>
+        /// removes the <see cref="ETypeParameter"/> from its container, an <see cref="EClassifier"/> or an <see cref="EOperation"/>
+        /// </summary>
+        /// <param name="typeParameter">
+        /// the subject <see cref="ETypeParameter"/>
+        /// </param>
+        private static void RemoveFromContainer(ETypeParameter typeParameter)
+        {
+            if (typeParameter.EContainer is EOperation operation)
+            {
+                operation.ETypeParameters.Remove(typeParameter);
+            }
+            else
+            {
+                ((EClassifier)typeParameter.EContainer!).ETypeParameters.Remove(typeParameter);
+            }
+        }
+
+        /// <summary>
+        /// removes the <see cref="EGenericType"/> from its container, that can have it in a list or in a property
+        /// </summary>
+        /// <param name="genericType">
+        /// the subject <see cref="EGenericType"/>
+        /// </param>
+        private static void RemoveFromContainer(EGenericType genericType)
+        {
+            switch (genericType.EContainer)
+            {
+                case EClass eClass:
+                    eClass.EGenericSuperTypes.Remove(genericType);
+                    break;
+                case ETypeParameter typeParameter:
+                    typeParameter.EBounds.Remove(genericType);
+                    break;
+                case EOperation operation when operation.EGenericExceptions.Remove(genericType):
+                    break;
+                case ETypedElement typedElement when typedElement.EGenericType == genericType:
+                    typedElement.EGenericType = null;
+                    break;
+                case EGenericType container when container.EUpperBound == genericType:
+                    container.EUpperBound = null;
+                    break;
+                case EGenericType container when container.ELowerBound == genericType:
+                    container.ELowerBound = null;
+                    break;
+                case EGenericType container:
+                    container.ETypeArguments.Remove(genericType);
+                    break;
+            }
         }
 
         /// <summary>

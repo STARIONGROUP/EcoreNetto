@@ -100,7 +100,7 @@ namespace ECoreNetto
         /// Gets the generic type of this <see cref="ETypedElement"/>, when the type is expressed generically
         /// (e.g. a parameterized or type-variable type), or null otherwise.
         /// </summary>
-        public EGenericType? EGenericType { get; private set; }
+        public EGenericType? EGenericType { get; internal set; }
 
         /// <summary>
         /// Instantiate the generic type child of the current node of the <see cref="XmlNode"/>
@@ -156,7 +156,7 @@ namespace ECoreNetto
             var typeName = this.QueryReferences("eType").LastOrDefault();
             if (typeName != null)
             {
-                this.EType = this.EResource.GetEObject<EClassifier>(typeName);
+                this.EType = this.EResource.ResolveReference<EClassifier>(this, typeName);
             }
 
             this.EGenericType?.SetProperties();

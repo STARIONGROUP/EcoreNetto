@@ -113,7 +113,10 @@ namespace ECoreNetto
         /// <summary>
         /// Gets the containing <see cref="EClass"/>
         /// </summary>
-        public EClass EContainingClass => (EClass)this.EContainer!;
+        /// <remarks>
+        /// This is null when this element is in the <see cref="EAnnotation.Contents"/> of an <see cref="EAnnotation"/>
+        /// </remarks>
+        public EClass EContainingClass => (this.EContainer as EClass)!;
 
         /// <summary>
         /// Read the attributes of the current node
@@ -163,7 +166,7 @@ namespace ECoreNetto
         /// </returns>
         protected override string BuildIdentifier()
         {
-            return $"EStructuralFeature::{this.EContainingClass.Identifier}/{this.Name}";
+            return $"EStructuralFeature::{this.BuildPathKey()}";
         }
 
         /// <summary>
@@ -174,7 +177,7 @@ namespace ECoreNetto
         /// </returns>
         internal override IdentifierKey BuildIdentifierKey()
         {
-            return this.EContainingClass.QueryIdentifierKey().Append(this.Name).WithPrefix("EStructuralFeature::");
+            return this.BuildPathKey().WithPrefix("EStructuralFeature::");
         }
     }
 }

@@ -314,6 +314,35 @@ namespace ECoreNetto.Tests.Resource
         }
 
         [Test]
+        public void Verify_that_a_long_chain_of_files_through_annotations_is_loaded_up_to_the_file_that_is_nested_too_deeply()
+        {
+            const int NumberOfFiles = 800;
+
+            for (var index = 0; index < NumberOfFiles; index++)
+            {
+                var reference = $"<contents xsi:type=\"ecore:EReference\" name=\"r\" eType=\"f{index + 1}.ecore#//A\"/>";
+
+                this.CreateResource($"f{index}", Class("A") + (index == NumberOfFiles - 1 ? string.Empty : $"<eAnnotations source=\"s\">{reference}{reference}</eAnnotations>"));
+            }
+
+            var resources = this.resourceSet.Resources;
+
+            RunOnThread(SmallStackInKilobytes, () => resources[0].Load(null));
+
+            var numberOfLoadedFiles = resources.TakeWhile(x => x.IsLoaded()).Count();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(numberOfLoadedFiles, Is.InRange(1, NumberOfFiles - 1));
+                Assert.That(resources.Skip(numberOfLoadedFiles).Any(x => x.IsLoaded()), Is.False);
+                Assert.That(resources.Take(numberOfLoadedFiles - 1).SelectMany(x => x.Errors), Is.Empty);
+
+                // both references to the file that could not be loaded
+                Assert.That(resources[numberOfLoadedFiles - 1].Errors.Select(x => x.Message), Has.Exactly(2).Contains("nested too deeply"));
+            });
+        }
+
+        [Test]
         public void Verify_that_a_file_that_was_loaded_before_a_failed_load_stays_loaded()
         {
             var earlier = this.CreateResource("earlier", Class("E"));

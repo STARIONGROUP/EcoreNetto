@@ -46,6 +46,8 @@ namespace ECoreNetto.Tests.Resource
         [Test]
         [TestCase("<eSubpackages name=\"s\"")]
         [TestCase("<eAnnotations source=\"s\"")]
+        [TestCase("<contents xsi:type=\"ecore:EAnnotation\"")]
+        [TestCase("<contents xsi:type=\"ecore:EPackage\" name=\"s\"")]
         [TestCase("<eTypeArguments")]
         public void Verify_that_too_many_levels_throw_an_exception_and_record_an_error(string openingTag)
         {
@@ -71,6 +73,8 @@ namespace ECoreNetto.Tests.Resource
         [Test]
         [TestCase("<eSubpackages name=\"s\"")]
         [TestCase("<eAnnotations source=\"s\"")]
+        [TestCase("<contents xsi:type=\"ecore:EAnnotation\"")]
+        [TestCase("<contents xsi:type=\"ecore:EPackage\" name=\"s\"")]
         [TestCase("<eTypeArguments")]
         public void Verify_that_the_number_of_levels_is_only_limited_by_the_stack(string openingTag)
         {
@@ -132,13 +136,35 @@ namespace ECoreNetto.Tests.Resource
         /// </returns>
         private static string CreateContent(string openingTag, int levels)
         {
-            var nestedElements = Nest(openingTag, levels);
+            // only an annotation can have contents, so each level has two elements
+            var nestedElements = openingTag.StartsWith("<contents", StringComparison.Ordinal)
+                ? NestContents(openingTag, levels)
+                : Nest(openingTag, levels);
 
             return openingTag == "<eTypeArguments"
                 ? "<eClassifiers xsi:type=\"ecore:EClass\" name=\"B\"/>" +
                   "<eClassifiers xsi:type=\"ecore:EClass\" name=\"A\">" +
                   $"<eGenericSuperTypes eClassifier=\"#//B\">{nestedElements}</eGenericSuperTypes></eClassifiers>"
                 : nestedElements;
+        }
+
+        /// <summary>
+        /// Creates the markup of annotations with contents that are nested in each other.
+        /// </summary>
+        /// <param name="openingTag">
+        /// The opening tag of the contents.
+        /// </param>
+        /// <param name="levels">
+        /// The number of levels.
+        /// </param>
+        /// <returns>
+        /// The markup.
+        /// </returns>
+        private static string NestContents(string openingTag, int levels)
+        {
+            return
+                string.Concat(Enumerable.Repeat($"<eAnnotations source=\"s\">{openingTag}>", levels)) +
+                string.Concat(Enumerable.Repeat("</contents></eAnnotations>", levels));
         }
 
         /// <summary>

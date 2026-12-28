@@ -82,7 +82,10 @@ namespace ECoreNetto
         /// <summary>
         /// Gets the containing <see cref="EClass"/>
         /// </summary>
-        public EClass EContainingClass => (EClass)this.EContainer!;
+        /// <remarks>
+        /// This is null when this element is in the <see cref="EAnnotation.Contents"/> of an <see cref="EAnnotation"/>
+        /// </remarks>
+        public EClass EContainingClass => (this.EContainer as EClass)!;
 
         /// <summary>
         /// Returns whether this operation is an override of some other operation
@@ -109,7 +112,12 @@ namespace ECoreNetto
 
             foreach (var exceptionName in this.QueryReferences("eExceptions"))
             {
-                this.EExceptions.Add(this.EResource.GetEObject<EClassifier>(exceptionName));
+                var exception = this.EResource.ResolveReference<EClassifier>(this, exceptionName);
+
+                if (exception != null)
+                {
+                    this.EExceptions.Add(exception);
+                }
             }
 
             foreach (var genericException in this.EGenericExceptions)
@@ -132,7 +140,7 @@ namespace ECoreNetto
         /// </returns>
         protected override string BuildIdentifier()
         {
-            return $"EOperation::{this.EContainingClass.Identifier}/{this.Name}";
+            return $"EOperation::{this.BuildPathKey()}";
         }
 
         /// <summary>
@@ -143,7 +151,7 @@ namespace ECoreNetto
         /// </returns>
         internal override IdentifierKey BuildIdentifierKey()
         {
-            return this.EContainingClass.QueryIdentifierKey().Append(this.Name).WithPrefix("EOperation::");
+            return this.BuildPathKey().WithPrefix("EOperation::");
         }
 
         /// <summary>
