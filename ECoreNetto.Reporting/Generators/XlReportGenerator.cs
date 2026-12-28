@@ -251,10 +251,17 @@ namespace ECoreNetto.Reporting.Generators
                             continue;
                         }
 
+                        var typeName = structuralFeature.QueryTypeName();
+
+                        if (typeName == null)
+                        {
+                            typeName = string.Empty;
+                        }
+
                         var structuralFeatureDataRow = dataTable.NewRow();
                         structuralFeatureDataRow["Class"] = eClass.Name;
                         structuralFeatureDataRow["Feature"] = structuralFeature.Name;
-                        structuralFeatureDataRow["EType"] = structuralFeature.EType!.Name;
+                        structuralFeatureDataRow["EType"] = typeName;
                         structuralFeatureDataRow["Multiplicity"] = $"{structuralFeature.LowerBound}:{structuralFeature.UpperBound}";
                         structuralFeatureDataRow["IsContainment"] = structuralFeature.QueryIsContainment();
                         structuralFeatureDataRow["Documentation"] = structuralFeature.QueryRawDocumentation();

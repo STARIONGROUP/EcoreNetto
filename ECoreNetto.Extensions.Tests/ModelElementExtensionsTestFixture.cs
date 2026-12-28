@@ -111,6 +111,23 @@ namespace ECoreNetto.Extensions.Tests
             Assert.That(documentation, Is.EqualTo(string.Empty));
         }
 
+        [TestCase("")]
+        [TestCase("<p></p>")]
+        public void Verify_that_empty_documentation_gives_an_empty_result(string documentation)
+        {
+            var undocumentedClass = this.rootPackage.EClassifiers.Single(x => x.Name == "Recipe");
+
+            var annotation = new EAnnotation(undocumentedClass.EResource!);
+            annotation.Details.Add("documentation", documentation);
+            undocumentedClass.EAnnotations.Add(annotation);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(undocumentedClass.QueryDocumentation(), Is.Empty);
+                Assert.That(undocumentedClass.QueryRawDocumentation(), Is.Empty);
+            });
+        }
+
         [Test]
         public void Verify_that_RemoveUnwantedHtmlTags_returns_expected_results()
         {

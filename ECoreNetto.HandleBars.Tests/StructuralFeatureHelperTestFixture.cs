@@ -297,6 +297,30 @@ namespace ECoreNetto.HandleBars.Tests
             Assert.That(action(ingredients), Is.EqualTo("Ingredient"));
         }
 
+        [TestCase("typedByParameter", "T")]
+        [TestCase("withoutType", "")]
+        public void Verify_that_StructuralFeature_QueryTypeName_writes_the_type_parameter_or_nothing(string featureName, string expectedTypeName)
+        {
+            var package = ModelLoader.LoadContent(
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="p" nsURI="http://p" nsPrefix="p">
+                  <eClassifiers xsi:type="ecore:EClass" name="Box">
+                    <eTypeParameters name="T"/>
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="typedByParameter"><eGenericType eTypeParameter="#//Box/T"/></eStructuralFeatures>
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="withoutType"/>
+                  </eClassifiers>
+                </ecore:EPackage>
+                """);
+
+            var action = this.handlebarsContenxt.Compile("{{ #StructuralFeature.QueryTypeName this }}");
+
+            var feature = package.EClassifiers.OfType<EClass>().Single().EStructuralFeatures.Single(x => x.Name == featureName);
+
+            Assert.That(action(feature), Is.EqualTo(expectedTypeName));
+        }
+
         [Test]
         public void Verify_that_StructuralFeature_QueryTypeName_throws_when_context_is_not_a_structural_feature()
         {

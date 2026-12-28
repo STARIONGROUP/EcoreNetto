@@ -180,6 +180,49 @@ namespace ECoreNetto.Extensions.Tests
             Assert.That(minutesStructuralFeature.QueryTypeName(), Is.EqualTo("EInt"));
         }
 
+        [TestCase("typed", "Box")]
+        [TestCase("typedByParameter", "T")]
+        [TestCase("attributeTypedByParameter", "T")]
+        [TestCase("genericType", "Box")]
+        [TestCase("wildcard", null)]
+        [TestCase("withoutType", null)]
+        public void Verify_that_QueryTypeName_returns_the_name_of_the_type_or_the_type_parameter(string featureName, string? expectedTypeName)
+        {
+            var path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"type-name-{Guid.NewGuid():N}.ecore");
+
+            File.WriteAllText(
+                path,
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="p" nsURI="http://p" nsPrefix="p">
+                  <eClassifiers xsi:type="ecore:EClass" name="Box">
+                    <eTypeParameters name="T"/>
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="typed" eType="#//Box"/>
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="typedByParameter"><eGenericType eTypeParameter="#//Box/T"/></eStructuralFeatures>
+                    <eStructuralFeatures xsi:type="ecore:EAttribute" name="attributeTypedByParameter"><eGenericType eTypeParameter="#//Box/T"/></eStructuralFeatures>
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="genericType">
+                      <eGenericType eClassifier="#//Box"><eTypeArguments eTypeParameter="#//Box/T"/></eGenericType>
+                    </eStructuralFeatures>
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="wildcard"><eGenericType/></eStructuralFeatures>
+                    <eStructuralFeatures xsi:type="ecore:EAttribute" name="withoutType"/>
+                  </eClassifiers>
+                </ecore:EPackage>
+                """);
+
+            try
+            {
+                var package = new ResourceSet().CreateResource(new Uri(path)).Load(null);
+                var feature = package.EClassifiers.OfType<EClass>().Single().EStructuralFeatures.Single(x => x.Name == featureName);
+
+                Assert.That(feature.QueryTypeName(), Is.EqualTo(expectedTypeName));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         [Test]
         public void Verify_that_QueryIsNullable_returns_expected_results()
         {

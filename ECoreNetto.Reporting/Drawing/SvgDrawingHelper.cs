@@ -20,7 +20,7 @@ namespace ECoreNetto.Reporting.Drawing
         /// Estimates the size of a box based on the text that is used as its label
         /// </summary>
         /// <param name="label">
-        /// the content of the label
+        /// the content of the label, or null for a box without a label, such as the box of a class without a name
         /// </param>
         /// <param name="fontSize">
         /// The size of the used font
@@ -34,11 +34,18 @@ namespace ECoreNetto.Reporting.Drawing
         /// <remarks>
         /// The average character width is around 60% of the font size
         /// </remarks>
-        public static (double Height, double Width) EstimateBoxSize(string label, double fontSize = 12, double padding = 10)
+        public static (double Height, double Width) EstimateBoxSize(string? label, double fontSize = 12, double padding = 10)
         {
             var avgCharWidth = 0.6 * fontSize;
 
-            var width = (label.Length * avgCharWidth) + 2 * padding;
+            var labelLength = 0;
+
+            if (label != null)
+            {
+                labelLength = label.Length;
+            }
+
+            var width = (labelLength * avgCharWidth) + 2 * padding;
 
             var height = fontSize + 2 * padding;
 

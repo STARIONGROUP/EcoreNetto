@@ -39,15 +39,19 @@ namespace ECoreNetto.Extensions
                 return Enumerable.Empty<string>();
             }
 
-            if (annotation.Details.TryGetValue("documentation", out var documentation))
+            if (annotation.Details.TryGetValue("documentation", out var documentation) && !string.IsNullOrEmpty(documentation))
             {
                 var unwantedTags = new List<string> { "p", "code", "em", "tt" };
 
                 var result = documentation.RemoveUnwantedHtmlTags(unwantedTags).Replace(Environment.NewLine, "");
 
-                var splitLines = result.SplitToLines(100);
+                // documentation with only tags, such as <p></p>, is empty without these tags
+                if (string.IsNullOrEmpty(result))
+                {
+                    return Enumerable.Empty<string>();
+                }
 
-                return splitLines;
+                return result.SplitToLines(100);
             }
 
             return Enumerable.Empty<string>();
@@ -72,7 +76,7 @@ namespace ECoreNetto.Extensions
                 return string.Empty;
             }
 
-            if (annotation.Details.TryGetValue("documentation", out var documentation))
+            if (annotation.Details.TryGetValue("documentation", out var documentation) && !string.IsNullOrEmpty(documentation))
             {
                 var unwantedTags = new List<string> { "p", "code", "em", "tt" };
 

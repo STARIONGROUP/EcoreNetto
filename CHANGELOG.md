@@ -31,6 +31,8 @@ The packages are versioned independently, so the changes are grouped by package.
 
 ### ECoreNetto.Extensions
 
+- [Fix] `QueryDocumentation` and `QueryRawDocumentation` return an empty result for empty documentation. They threw an `ArgumentException` before; #126
+- [Update] `QueryTypeName` returns the name of the type parameter, such as `T`, for a feature with a type parameter as its type. It returned `null` before; #126
 - [Update] `QueryIsEnumerable` returns `ETypedElement.Many`. An attribute with the type `EFeatureMapEntry` and an upper bound of 1 is now enumerable, and no longer nullable for `QueryIsNullable`; #116
 - [Fix] `QueryAnchorId` returns different anchors for files with the same name in different folders; #117
 - [Update] visit the sub packages iteratively in `QueryPackages`. The order is unchanged; #122
@@ -40,11 +42,16 @@ The packages are versioned independently, so the changes are grouped by package.
 
 ### ECoreNetto.HandleBars
 
+- [Fix] the helpers `Parameter.WriteTypeAndName` and `TypedElement.WriteReturnType` write the name of the type parameter, such as `T`, for a parameter or operation with a type parameter as its type. They wrote `void` before; #126
+- [Update] the helper `StructuralFeature.QueryTypeName` writes the name of the type parameter for a feature with a type parameter as its type; #126
 - [Update] the helpers `StructuralFeature.QueryIsEnumerable` and `StructuralFeature.IsEnumerable` treat an attribute with the type `EFeatureMapEntry` and an upper bound of 1 as enumerable; #116
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
 
 ### ECoreNetto.Reporting
 
+- [Fix] `ModelInspector` and the Excel report no longer fail on a feature without a type. The inspection shows `(no type)`, and the Excel report leaves the type empty; fixes #126
+- [Fix] the reports no longer fail on empty documentation, and the HTML report no longer fails on a class without a name; #126
+- [Update] all reports show the name of the type parameter, such as `T`, for a feature with a type parameter as its type. The HTML report also does this for operations and their parameters; #126
 - [Update] a data type with only an `instanceTypeName` is a primitive type, as it already was with an `instanceClassName`. The HTML report shows it under "Primitive Types", and the Markdown report, which has no primitive types, no longer shows it; #116
 - [Add] `UriMap` on the report generators maps addresses such as `platform:/plugin/org.example/` to files or folders. **Breaking** for code that implements `IReportGenerator`, `IHtmlReportGenerator`, `IMarkdownReportGenerator`, `IXlReportGenerator` or `IModelInspector` itself: these interfaces have the new member `UriMap`; #118
 - [Update] visit the sub packages iteratively in `ModelInspector`. The result is unchanged; #122

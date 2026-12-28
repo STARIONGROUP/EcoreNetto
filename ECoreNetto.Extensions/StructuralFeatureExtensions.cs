@@ -201,7 +201,8 @@ namespace ECoreNetto.Extensions
         /// The subject <see cref="EStructuralFeature"/>
         /// </param>
         /// <returns>
-        /// the name of the type
+        /// the name of the type, the name of the type parameter when that is the type, such as <c>T</c>, or null when the
+        /// <see cref="EStructuralFeature"/> has no type
         /// </returns>
         public static string? QueryTypeName(this EStructuralFeature eStructuralFeature)
         {
@@ -210,19 +211,19 @@ namespace ECoreNetto.Extensions
                 throw new ArgumentNullException(nameof(eStructuralFeature));
             }
 
-            var typeName = "";
-
-            if (eStructuralFeature is EAttribute eAttribute)
+            if (eStructuralFeature.EType != null)
             {
-                typeName = eAttribute.EType?.Name;
-
-            }
-            else if (eStructuralFeature is EReference eReference)
-            {
-                typeName = eReference.EType?.Name;
+                return eStructuralFeature.EType.Name;
             }
 
-            return typeName;
+            var genericType = eStructuralFeature.EGenericType;
+
+            if (genericType != null && genericType.ETypeParameter != null)
+            {
+                return genericType.ETypeParameter.Name;
+            }
+
+            return null;
         }
 
         /// <summary>
