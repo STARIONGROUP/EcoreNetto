@@ -9,6 +9,7 @@
 
 namespace ECoreNetto.Extensions.Tests
 {
+    using System;
     using System.IO;
     using System.Linq;
 
@@ -193,6 +194,49 @@ namespace ECoreNetto.Extensions.Tests
             var recipeClass = this.rootPackage.EClassifiers.OfType<EClass>().Single(x => x.Name == "Recipe");
             var ingredientsFeature = recipeClass.EStructuralFeatures.Single(x => x.Name == "ingredients");
             Assert.That(ingredientsFeature.QueryIsNullable(), Is.False);
+        }
+
+        [TestCase("single", false, true)]
+        [TestCase("bounded", true, false)]
+        [TestCase("unbounded", true, false)]
+        [TestCase("required", false, false)]
+        [TestCase("featureMap", true, false)]
+        public void Verify_that_QueryIsEnumerable_and_QueryIsNullable_follow_Many(string featureName, bool expectedEnumerable, bool expectedNullable)
+        {
+            var path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"enumerable-{Guid.NewGuid():N}.ecore");
+
+            File.WriteAllText(
+                path,
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="p" nsURI="http://p" nsPrefix="p">
+                  <eClassifiers xsi:type="ecore:EClass" name="A">
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="single" eType="#//A"/>
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="bounded" upperBound="5" eType="#//A"/>
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="unbounded" upperBound="-1" eType="#//A"/>
+                    <eStructuralFeatures xsi:type="ecore:EReference" name="required" lowerBound="1" eType="#//A"/>
+                    <eStructuralFeatures xsi:type="ecore:EAttribute" name="featureMap" upperBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EFeatureMapEntry"/>
+                  </eClassifiers>
+                </ecore:EPackage>
+                """);
+
+            try
+            {
+                var package = new ResourceSet().CreateResource(new Uri(path)).Load(null);
+                var feature = package.EClassifiers.OfType<EClass>().Single().EStructuralFeatures.Single(x => x.Name == featureName);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(feature.Many, Is.EqualTo(expectedEnumerable));
+                    Assert.That(feature.QueryIsEnumerable(), Is.EqualTo(expectedEnumerable));
+                    Assert.That(feature.QueryIsNullable(), Is.EqualTo(expectedNullable));
+                });
+            }
+            finally
+            {
+                File.Delete(path);
+            }
         }
 
         [Test]

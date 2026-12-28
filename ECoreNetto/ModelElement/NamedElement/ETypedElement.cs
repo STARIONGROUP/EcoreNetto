@@ -76,14 +76,20 @@ namespace ECoreNetto
         public int UpperBound { get; private set; }
 
         /// <summary>
-        /// Gets a value indicating whether this <see cref="ETypedElement"/> is many
+        /// Gets a value indicating whether this <see cref="ETypedElement"/> can have more than one value
         /// </summary>
-        public bool Many { get; private set; }
+        /// <remarks>
+        /// The value is calculated from the <see cref="UpperBound"/>. An attribute <c>many</c> in an .ecore file is ignored.
+        /// </remarks>
+        public virtual bool Many => this.UpperBound is -1 or > 1;
 
         /// <summary>
-        /// Gets a value indicating whether this <see cref="ETypedElement"/> is required
+        /// Gets a value indicating whether this <see cref="ETypedElement"/> must have at least one value
         /// </summary>
-        public bool Required { get; private set; }
+        /// <remarks>
+        /// The value is calculated from the <see cref="LowerBound"/>. An attribute <c>required</c> in an .ecore file is ignored.
+        /// </remarks>
+        public bool Required => this.LowerBound >= 1;
 
         /// <summary>
         /// Gets the type of this <see cref="ETypedElement"/>
@@ -135,16 +141,6 @@ namespace ECoreNetto
             if (this.Attributes.TryGetValue("unique", out output))
             {
                 this.Unique = this.ParseBoolean("unique", output);
-            }
-
-            if (this.Attributes.TryGetValue("many", out output))
-            {
-                this.Many = this.ParseBoolean("many", output);
-            }
-
-            if (this.Attributes.TryGetValue("required", out output))
-            {
-                this.Required = this.ParseBoolean("required", output);
             }
 
             if (this.Attributes.TryGetValue("lowerBound", out output))

@@ -108,6 +108,7 @@ namespace ECoreNetto.Utils
             this.EEnumerator = new EDataType(resource, loggerFactory) { Name = "EEnumerator" };
             this.EFeatureMap = new EDataType(resource, loggerFactory) { Name = "EFeatureMap" };
             this.EFeatureMapEntry = new EDataType(resource, loggerFactory) { Name = "EFeatureMapEntry" };
+            this.EFeatureMapEntry.SetInstanceClassName(ECoreNetto.EClassifier.FeatureMapEntryClassName);
             this.EFloat = new EDataType(resource, loggerFactory) { Name = "EFloat" };
             this.EFloatObject = new EDataType(resource, loggerFactory) { Name = "EFloatObject" };
             this.EInt = new EDataType(resource, loggerFactory) { Name = "EInt" };

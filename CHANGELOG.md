@@ -8,6 +8,9 @@ The packages are versioned independently, so the changes are grouped by package.
 
 ### ECoreNetto
 
+- [Fix] calculate `ETypedElement.Many`, `ETypedElement.Required` and `EReference.IsContainer` as EMF does, from the bounds, the opposite and, for an attribute with the type `EFeatureMapEntry`, the type. They were almost always `false`. **Changed values:** a template or code generator that uses these properties can give different output. The attributes `many`, `required` and `container` in an .ecore file are ignored; fixes #116
+- [Fix] `EClassifier.InstanceClassName` and `EClassifier.InstanceTypeName` set each other, as in EMF. With only an `instanceTypeName` such as `java.util.List<T>`, the `InstanceClassName` is `java.util.List`, and with only an `instanceClassName` the `InstanceTypeName` is the same. When a file has both, the last one is used. **Changed values:** one of the two was `null` before; #116
+- [Update] the built-in type `EFeatureMapEntry` has its `InstanceClassName` and `InstanceTypeName`; #116
 - [Add] `ResourceSet.UriMap` maps an address, or the start of an address such as `platform:/plugin/org.example/`, to a file or folder. A relative path between plug-ins is also resolved when their folders are in different places; fixes #118
 - [Add] resolve the built-in Ecore types with the address `platform:/plugin/org.eclipse.emf.ecore/model/Ecore.ecore`, without a mapping. In a mapped folder, also with the relative path between plug-ins; #118
 - [Update] record an error that names the address when a reference has an address without a mapping, also in an annotation; #118
@@ -28,25 +31,31 @@ The packages are versioned independently, so the changes are grouped by package.
 
 ### ECoreNetto.Extensions
 
+- [Update] `QueryIsEnumerable` returns `ETypedElement.Many`. An attribute with the type `EFeatureMapEntry` and an upper bound of 1 is now enumerable, and no longer nullable for `QueryIsNullable`; #116
 - [Fix] `QueryAnchorId` returns different anchors for files with the same name in different folders; #117
 - [Update] visit the sub packages iteratively in `QueryPackages`. The order is unchanged; #122
 - [Update] `QueryTypeHierarchy` returns a super type that is inherited through more than one path once, at its first position; #121
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
+- [Update] HtmlAgilityPack to 1.13.1; #136
 
 ### ECoreNetto.HandleBars
 
+- [Update] the helpers `StructuralFeature.QueryIsEnumerable` and `StructuralFeature.IsEnumerable` treat an attribute with the type `EFeatureMapEntry` and an upper bound of 1 as enumerable; #116
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
 
 ### ECoreNetto.Reporting
 
+- [Update] a data type with only an `instanceTypeName` is a primitive type, as it already was with an `instanceClassName`. The HTML report shows it under "Primitive Types", and the Markdown report, which has no primitive types, no longer shows it; #116
 - [Add] `UriMap` on the report generators maps addresses such as `platform:/plugin/org.example/` to files or folders. **Breaking** for code that implements `IReportGenerator`, `IHtmlReportGenerator`, `IMarkdownReportGenerator`, `IXlReportGenerator` or `IModelInspector` itself: these interfaces have the new member `UriMap`; #118
 - [Update] visit the sub packages iteratively in `ModelInspector`. The result is unchanged; #122
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
+- [Update] ClosedXML to 0.105.1, Svg to 3.4.8 and System.IO.Packaging to 10.0.16; #136
 
 ### ECoreNetto.Tools
 
 - [Add] option `--uri-map` (`-m`) maps an address such as `platform:/plugin/org.example/` to a file or folder; #118
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
+- [Update] Autofac.Extensions.DependencyInjection to 11.0.3, Microsoft.Extensions.Hosting and Microsoft.Extensions.Http to 10.0.16, Serilog.Sinks.File to 8.0.0 and System.CommandLine to 2.0.16; #136, #138
 
 ## [9.0.1] - 2026-12-17
 

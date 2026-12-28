@@ -68,7 +68,7 @@ namespace ECoreNetto.Extensions
         /// The subject <see cref="EStructuralFeature"/>
         /// </param>
         /// <returns>
-        /// true if EStructuralFeature.UpperBound = -1 or > 1, false if not
+        /// true if <see cref="ETypedElement.Many"/> is true, false if not
         /// </returns>
         public static bool QueryIsEnumerable(this EStructuralFeature eStructuralFeature)
         {
@@ -77,7 +77,7 @@ namespace ECoreNetto.Extensions
                 throw new ArgumentNullException(nameof(eStructuralFeature));
             }
 
-            return eStructuralFeature.UpperBound is -1 or > 1;
+            return eStructuralFeature.Many;
         }
 
         /// <summary>
@@ -232,7 +232,7 @@ namespace ECoreNetto.Extensions
         /// The subject <see cref="EStructuralFeature"/>
         /// </param>
         /// <returns>
-        /// true if EStructuralFeature.LowerBound = 0, false if not
+        /// true if EStructuralFeature.LowerBound = 0 and the <see cref="EStructuralFeature"/> is not Enumerable, false if not
         /// </returns>
         public static bool QueryIsNullable(this EStructuralFeature eStructuralFeature)
         {

@@ -61,9 +61,14 @@ namespace ECoreNetto
         public bool IsContainment { get; private set; }
 
         /// <summary>
-        /// Gets a value indicating whether container.
+        /// Gets a value indicating whether this <see cref="EReference"/> refers to the container of an object, which is the
+        /// case when its <see cref="EOpposite"/> is a containment reference
         /// </summary>
-        public bool IsContainer { get; private set; }
+        /// <remarks>
+        /// The value is calculated each time, because the <see cref="EOpposite"/> can be read later than this
+        /// <see cref="EReference"/>. An attribute <c>container</c> in an .ecore file is ignored.
+        /// </remarks>
+        public bool IsContainer => this.EOpposite is { IsContainment: true };
 
         /// <summary>
         /// Gets a value indicating whether resolve proxies.
@@ -99,12 +104,7 @@ namespace ECoreNetto
 
             base.SetProperties();
 
-            if (this.Attributes.TryGetValue("container", out var output))
-            {
-                this.IsContainer = this.ParseBoolean("container", output);
-            }
-
-            if (this.Attributes.TryGetValue("containment", out output))
+            if (this.Attributes.TryGetValue("containment", out var output))
             {
                 this.IsContainment = this.ParseBoolean("containment", output);
             }
