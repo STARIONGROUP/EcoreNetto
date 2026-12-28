@@ -63,6 +63,19 @@ ecoretools html-report -i model.ecore -m platform:/plugin/=C:\path\to\plugins -m
 
 The **ECoreNetto.Extensions** library provides extensions methods to the EcoreNetto library to support code generation. This library is part of the EcoreNetto ecosystem.
 
+`QueryCSharpTypeName` gives the C# type of a type or a feature, such as `string` for `EString` and for a data type with the instance class `java.lang.String`. A type without a mapping gives its own name. You can add or replace mappings, by the name of the type or of the Java type. They apply to the whole program. The type name goes first, so to replace the C# type of all dates, map both the built-in type `EDate` and the Java type `java.util.Date`, which a model can use for its own data types:
+
+```csharp
+ClassifierExtensions.AddOrOverwriteCSharpTypeMappings(
+    ("EDate", "DateTimeOffset"),
+    ("java.util.Date", "DateTimeOffset"),
+    ("URI", "Uri"));
+
+var typeName = feature.QueryCSharpTypeName();
+```
+
+In a template of **ECoreNetto.HandleBars**, use `{{{CSharp.TypeName feature}}}`.
+
 ## ECoreNetto.HandleBars
 
 The **ECoreNetto.HandleBars** library provides [HandleBars](https://github.com/Handlebars-Net/Handlebars.Net) helpers to support code generation. This library is part of the EcoreNetto ecosystem.

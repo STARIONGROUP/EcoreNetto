@@ -14,6 +14,18 @@
 **Namespace Prefix:** {{ this.RootPackage.NsPrefix }}  
 </div>
 
+## Primitive Types
+
+{{#each this.PrimitiveTypes as | datatype |}}
+<div style="border: 1px solid orange; padding: 10px; margin-bottom: 20px;">
+
+**Name:** {{datatype.Name}}  
+**C# Type:** {{ CSharp.TypeName datatype }}  
+**Instance Class Name:** {{ datatype.InstanceClassName }}  
+**Definition:** {{ #RawDocumentation datatype }}  
+</div>
+{{/each}}
+
 ## Data Types
 
 {{#each this.DataTypes as | datatype |}}
