@@ -6,7 +6,9 @@ The packages are versioned independently, so the changes are grouped by package.
 
 ## [Unreleased]
 
-### ECoreNetto
+## [10.0.0] - 2026-12-29
+
+### ECoreNetto [10.0.0]
 
 - [Add] `EAnnotation.Contents`: the elements inside an annotation, such as the `duplicates` in the UML2 metamodels. `Resource.AllContents()` has the ones with a name too. A type or other reference of these elements that can't be found, also because another file can't be loaded, is recorded in `Resource.Errors` and does not stop the load. Other invalid data, such as a bound that is not a number, does. The container of such an element is the annotation, so properties such as `EStructuralFeature.EContainingClass` and `EClassifier.EPackage` are `null`; fixes #143
 - [Add] resolve references to an annotation, to an element inside it and to one of its details, such as `#//Namespace/%duplicates%/ownedMember`. A detail is an `EStringToStringMapEntry`; fixes #143
@@ -38,7 +40,7 @@ The packages are versioned independently, so the changes are grouped by package.
 - [Update] visit the super types iteratively in `EClass.AllEStructuralFeatures`. The order of the features is unchanged; #121
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
 
-### ECoreNetto.Extensions
+### ECoreNetto.Extensions [10.0.0]
 
 - [Add] `QueryCSharpTypeName` gives the C# type of an `EClassifier` or `ETypedElement`, from the name of the type or of its Java type. A type without a mapping gives its own name; fixes #140
 - [Add] `ClassifierExtensions.AddOrOverwriteCSharpTypeMappings` and `ResetCSharpTypeMappingsToDefault` change the mappings to C# types, for the whole program; #140
@@ -49,9 +51,9 @@ The packages are versioned independently, so the changes are grouped by package.
 - [Update] visit the sub packages iteratively in `QueryPackages`. The order is unchanged; #122
 - [Update] `QueryTypeHierarchy` returns a super type that is inherited through more than one path once, at its first position; #121
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
-- [Update] HtmlAgilityPack to 1.13.1; #136
+- [Update] HtmlAgilityPack to 1.13.2; #136
 
-### ECoreNetto.HandleBars
+### ECoreNetto.HandleBars [10.0.0]
 
 - [Add] the helper `CSharp.TypeName` gives the C# type of an `EClassifier` or `ETypedElement`; #140
 - [Fix] the helpers `Parameter.WriteTypeAndName` and `TypedElement.WriteReturnType` write the name of the type parameter, such as `T`, for a parameter or operation with a type parameter as its type. They wrote `void` before; #126
@@ -59,7 +61,7 @@ The packages are versioned independently, so the changes are grouped by package.
 - [Update] the helpers `StructuralFeature.QueryIsEnumerable` and `StructuralFeature.IsEnumerable` treat an attribute with the type `EFeatureMapEntry` and an upper bound of 1 as enumerable; #116
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
 
-### ECoreNetto.Reporting
+### ECoreNetto.Reporting [10.0.0]
 
 - [Add] the HTML and Markdown reports show the C# type of the primitive types; #140
 - [Fix] the Markdown report has a section "Primitive Types", with the data types that have an `InstanceClassName`. They were missing; #140
@@ -72,11 +74,11 @@ The packages are versioned independently, so the changes are grouped by package.
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
 - [Update] ClosedXML to 0.105.1, Svg to 3.4.8 and System.IO.Packaging to 10.0.16; #136
 
-### ECoreNetto.Tools
+### ECoreNetto.Tools [10.0.0]
 
 - [Add] option `--uri-map` (`-m`) maps an address such as `platform:/plugin/org.example/` to a file or folder; #118
 - [Update] the release notes of the package are a link to `CHANGELOG.md`; #124
-- [Update] Autofac.Extensions.DependencyInjection to 11.0.3, Microsoft.Extensions.Hosting and Microsoft.Extensions.Http to 10.0.16, Serilog.Sinks.File to 8.0.0 and System.CommandLine to 2.0.16; #136, #138
+- [Update] Autofac.Extensions.DependencyInjection to 12.0.0, Microsoft.Extensions.Hosting and Microsoft.Extensions.Http to 10.0.16, Serilog.Sinks.File to 8.0.0 and System.CommandLine to 2.0.16; #136, #138
 
 ## [9.0.1] - 2026-12-17
 
@@ -146,6 +148,7 @@ The packages are versioned independently, so the changes are grouped by package.
 - [Feature] Bring the HTML report generator to parity with uml4net; fixes #112
 - [Feature] Generate a single combined report across multiple .ecore files; #113
 
-[Unreleased]: https://github.com/STARIONGROUP/EcoreNetto/compare/9.0.1...development
+[Unreleased]: https://github.com/STARIONGROUP/EcoreNetto/compare/10.0.0...development
+[10.0.0]: https://github.com/STARIONGROUP/EcoreNetto/compare/9.0.1...10.0.0
 [9.0.1]: https://github.com/STARIONGROUP/EcoreNetto/compare/9.0.0...9.0.1
 [9.0.0]: https://github.com/STARIONGROUP/EcoreNetto/compare/8.0.1...9.0.0
