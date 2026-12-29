@@ -146,7 +146,19 @@ Each GitHub release also has a CycloneDX SBOM of the packages it publishes (`Eco
 gh attestation verify ECoreNetto.x.y.z.nupkg --repo STARIONGROUP/EcoreNetto --predicate-type https://cyclonedx.org/bom
 ```
 
+A release that publishes `ECoreNetto.Tools` also has a CycloneDX SBOM of `ECoreNetto.Tools.exe` (`ecoretools-<version>-win-x64.cdx.json`), which lists the .NET runtime it bundles too, with a signed attestation binding the executable to it:
+
+```
+gh attestation verify ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNetto --predicate-type https://cyclonedx.org/bom
+```
+
 ## Build Provenance
+
+Every package and symbol package (`.snupkg`) attached to a GitHub release has a signed build provenance attestation that ties it to the workflow run that built it:
+
+```
+gh attestation verify ECoreNetto.x.y.z.nupkg --repo STARIONGROUP/EcoreNetto
+```
 
 A release that publishes `ECoreNetto.Tools` also has `ECoreNetto.Tools.exe`, a self-contained single-file executable for Windows, with a signed build provenance attestation that ties it to the workflow run that built it, and `THIRD-PARTY-NOTICES.txt` for the components it bundles:
 

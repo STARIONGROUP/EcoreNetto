@@ -32,6 +32,17 @@ Each release can be checked for known vulnerabilities:
   ```
 
 - A release that publishes `ECoreNetto.Tools` also has `ECoreNetto.Tools.exe` with a signed build provenance attestation (`gh attestation verify ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNetto`), and `THIRD-PARTY-NOTICES.txt` for the components it bundles.
+- From the release after `9.0.1`, each `.nupkg` and `.snupkg` attached to the GitHub release also has a signed build provenance attestation:
+
+  ```
+  gh attestation verify ECoreNetto.x.y.z.nupkg --repo STARIONGROUP/EcoreNetto
+  ```
+
+- From the release after `9.0.1`, `ECoreNetto.Tools.exe` also has a CycloneDX SBOM (`ecoretools-<version>-win-x64.cdx.json`), with a signed attestation binding the executable to it:
+
+  ```
+  gh attestation verify ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNetto --predicate-type https://cyclonedx.org/bom
+  ```
 
 Releases are immutable: once a release is published, its files cannot be added, changed or removed, its tag cannot be moved or deleted while the release exists, and the tag name cannot be reused after the release is deleted. GitHub signs an attestation for each published release, so a release and any file downloaded from it can be checked:
 
