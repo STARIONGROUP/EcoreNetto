@@ -10,9 +10,10 @@ name: Nuget-Release
 #
 # Packaging metadata, the SPDX SBOM inside each package (Microsoft.Sbom.Targets) and Source Link are
 # configured in Directory.Build.props. The GitHub release also carries a CycloneDX SBOM of the
-# released packages, the packages themselves and a signed attestation binding every .nupkg to that
-# SBOM; when ECoreNetto.Tools is released, also a standalone ECoreNetto.Tools.exe with its build
-# provenance attestation and THIRD-PARTY-NOTICES.txt.
+# released packages, the packages themselves, a signed attestation binding every .nupkg to that
+# SBOM and build provenance of every .nupkg and .snupkg; when ECoreNetto.Tools is released, also a standalone
+# ECoreNetto.Tools.exe with a CycloneDX SBOM of its own, signed attestations of its build provenance
+# and of that SBOM, and THIRD-PARTY-NOTICES.txt.
 #
 # The release notes are the section of the release in CHANGELOG.md. Run the workflow with dry_run to
 # see the check and the release notes without committing, packing or publishing anything.
@@ -35,7 +36,7 @@ on:
 permissions:
   contents: write
   id-token: write # GitHub OIDC token for NuGet trusted publishing (NuGet/login) and Sigstore signing (actions/attest)
-  attestations: write # persist the SBOM attestation of the NuGet packages and the build provenance attestation of ECoreNetto.Tools.exe
+  attestations: write # persist the SBOM and build provenance attestations of the NuGet packages and ECoreNetto.Tools.exe
   artifact-metadata: write # record the attestations as storage records of the attested files
 
 jobs:
@@ -241,6 +242,16 @@ jobs:
           subject-path: ReleaseBuilds/*.nupkg
           sbom-path: ReleaseBuilds/EcoreNetto.${{ env.VERSION }}.cdx.json
 
+      #   gh attestation verify <package>.nupkg --repo STARIONGROUP/EcoreNetto
+      # The symbol packages too. They have no dependencies, so they get no SBOM attestation.
+      - name: Attest build provenance of the packages
+        if: ${{ !inputs.dry_run }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ReleaseBuilds/*.nupkg
+            ReleaseBuilds/*.snupkg
+
       # Keep the publish command in sync with the validate-tool job in CodeQuality.yml
       - name: Publish ECoreNetto.Tools (win-x64 single-file, self-contained)
         if: ${{ !inputs.dry_run && env.RELEASE_TOOLS == 'true' }}
@@ -256,6 +267,51 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: standalone/ECoreNetto.Tools.exe
+
+      # A CycloneDX SBOM of the exe, made after its publish: CycloneDX reads what that restored
+      - name: Generate SBOM of ECoreNetto.Tools.exe
+        if: ${{ !inputs.dry_run && env.RELEASE_TOOLS == 'true' }}
+        run: |
+          set -euo pipefail
+          SBOM="standalone/ecoretools-${VERSION}-win-x64.cdx.json"
+          dotnet tool run dotnet-CycloneDX ECoreNetto.Tools/ECoreNetto.Tools.csproj \
+            --runtime win-x64 \
+            --exclude-dev \
+            --include-project-references \
+            --output standalone \
+            --filename "$(basename "$SBOM")" \
+            --output-format Json \
+            --set-name ecoretools \
+            --set-version "$VERSION" \
+            --set-type Application \
+            --disable-package-restore
+
+          # The executable also bundles the .NET runtime, which is no PackageReference and so is
+          # not listed by CycloneDX; the publish records its version in the .deps.json.
+          RUNTIME="Microsoft.NETCore.App.Runtime.win-x64"
+          RUNTIME_VERSION="$(jq -r --arg prefix "runtimepack.${RUNTIME}/" '.libraries | keys[] | select(startswith($prefix)) | ltrimstr($prefix)' \
+            ECoreNetto.Tools/bin/Release/net10.0/win-x64/ECoreNetto.Tools.deps.json)"
+          if [[ -z "$RUNTIME_VERSION" ]]; then
+            echo "::error::The publish records no .NET runtime."
+            exit 1
+          fi
+          jq --arg name "$RUNTIME" --arg version "$RUNTIME_VERSION" '
+            "pkg:nuget/\($name)@\($version)" as $purl
+            | .components += [{type: "framework", "bom-ref": $purl, name: $name, version: $version, purl: $purl}]
+            | (.metadata.component["bom-ref"]) as $root
+            | .dependencies |= map(if .ref == $root then .dependsOn += [$purl] else . end) + [{ref: $purl}]
+          ' "$SBOM" > "${SBOM}.tmp"
+          mv "${SBOM}.tmp" "$SBOM"
+          jq -r --arg file "$(basename "$SBOM")" '"\($file): \(.components | length) components"' "$SBOM"
+
+      # A signed attestation binding the exe to its SBOM. Verify with:
+      #   gh attestation verify ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNetto --predicate-type https://cyclonedx.org/bom
+      - name: Attest SBOM of ECoreNetto.Tools.exe
+        if: ${{ !inputs.dry_run && env.RELEASE_TOOLS == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: standalone/ECoreNetto.Tools.exe
+          sbom-path: standalone/ecoretools-${{ env.VERSION }}-win-x64.cdx.json
 
       - name: Generate THIRD-PARTY-NOTICES.txt for the bundled exe
         if: ${{ !inputs.dry_run && env.RELEASE_TOOLS == 'true' }}
@@ -301,9 +357,13 @@ jobs:
               echo "\`ECoreNetto.Tools.exe\` - SHA256: $(sha256sum standalone/ECoreNetto.Tools.exe | awk '{print $1}')"
               echo ""
               echo "Verify the build provenance of \`ECoreNetto.Tools.exe\` with the GitHub CLI: \`gh attestation verify ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNetto\`"
+              echo ""
+              echo "Verify it against its SBOM \`ecoretools-${VERSION}-win-x64.cdx.json\`: \`gh attestation verify ECoreNetto.Tools.exe --repo STARIONGROUP/EcoreNetto --predicate-type https://cyclonedx.org/bom\`"
             fi
             echo ""
             echo "Verify a NuGet package attached to this release against the SBOM \`EcoreNetto.${VERSION}.cdx.json\`: \`gh attestation verify <package>.nupkg --repo STARIONGROUP/EcoreNetto --predicate-type https://cyclonedx.org/bom\`"
+            echo ""
+            echo "Verify the build provenance of a NuGet package or symbol package (\`.snupkg\`) attached to this release: \`gh attestation verify <file> --repo STARIONGROUP/EcoreNetto\`"
           } >> RELEASE_NOTES.md
           cat RELEASE_NOTES.md
 
@@ -371,7 +431,7 @@ jobs:
 
       # Everything is attached while the release is a draft: releases are immutable, so nothing can be
       # added once it is published
-      - name: Attach the NuGet packages, the SBOM and ECoreNetto.Tools.exe to the release
+      - name: Attach the NuGet packages, the SBOMs and ECoreNetto.Tools.exe to the release
         if: ${{ !inputs.dry_run }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -380,6 +440,6 @@ jobs:
           shopt -s nullglob
           files=(ReleaseBuilds/*.nupkg ReleaseBuilds/*.snupkg "ReleaseBuilds/EcoreNetto.${VERSION}.cdx.json")
           if [ "${RELEASE_TOOLS}" = "true" ]; then
-            files+=(standalone/ECoreNetto.Tools.exe standalone/THIRD-PARTY-NOTICES.txt)
+            files+=(standalone/ECoreNetto.Tools.exe "standalone/ecoretools-${VERSION}-win-x64.cdx.json" standalone/THIRD-PARTY-NOTICES.txt)
           fi
           gh release upload "${VERSION}" "${files[@]}"
