@@ -265,6 +265,7 @@
                         <H3 id="{{Anchor datatype}}">{{datatype.Name}} [Primitive Type]</H3>
                         <table class="starion-table">
                             <tbody>
+                                <tr><td>C# Type</td><td>{{ CSharp.TypeName datatype }}</td></tr>
                                 <tr><td>Instance Class Name</td><td>{{ datatype.InstanceClassName }}</td></tr>
                                 <tr><td>Serializable</td><td>{{#if datatype.Serializable}} TRUE {{else}} FALSE {{/if}}</td></tr>
                                 <tr><td>Definition</td><td>{{ #RawDocumentation datatype }}</td></tr>

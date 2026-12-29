@@ -68,6 +68,7 @@ namespace ECoreNetto.Reporting.Generators
             ECoreNetto.HandleBars.ClassHelper.RegisterClassHelper(this.Handlebars);
             ECoreNetto.HandleBars.BooleanHelper.RegisterBooleanHelper(this.Handlebars);
             ECoreNetto.HandleBars.IEnumerableHelper.RegisterIEnumerableHelper(this.Handlebars);
+            ECoreNetto.HandleBars.TypeNameHelper.RegisterTypeNameHelper(this.Handlebars);
         }
 
         /// <summary>
