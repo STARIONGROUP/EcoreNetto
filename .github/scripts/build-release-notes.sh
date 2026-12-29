@@ -41,7 +41,7 @@ package_notes() {
 
 release_section="$(section "$release")"
 
-if [ -z "$release_section" ]; then
+if [[ -z "$release_section" ]]; then
   echo "::error file=${changelog}::${changelog} has no section \"## [${release}]\". Give the changes under \"## [Unreleased]\" the version and date of the release." >&2
   exit 1
 fi
@@ -52,7 +52,7 @@ echo ""
 while IFS=$'\t' read -r csproj id version; do
   notes="$(package_notes "${id} [${version}]" <<< "$release_section")"
 
-  if [ -z "$notes" ]; then
+  if [[ -z "$notes" ]]; then
     echo "::error file=${changelog}::Release ${release} has no notes under \"### ${id} [${version}]\", but ${id} ${version} is released." >&2
     fail=1
     continue
@@ -64,7 +64,7 @@ while IFS=$'\t' read -r csproj id version; do
 done < "$packages"
 
 # Notes that would be left out of the release: text above the first heading of a package
-if [ -n "$(awk '/^### / { exit } NF { print }' <<< "$release_section")" ]; then
+if [[ -n "$(awk '/^### / { exit } NF { print }' <<< "$release_section")" ]]; then
   echo "::error file=${changelog}::Release ${release} has text above the heading of its first package. Put it under the heading of a package." >&2
   fail=1
 fi
@@ -77,7 +77,7 @@ while IFS= read -r heading; do
   fi
 done < <(sed -n 's/^### //p' <<< "$release_section")
 
-if [ -n "$(section Unreleased | sed '/^[[:space:]]*$/d')" ]; then
+if [[ -n "$(section Unreleased | sed '/^[[:space:]]*$/d')" ]]; then
   echo "::warning file=${changelog}::${changelog} still has changes under \"## [Unreleased]\". They are not in the notes of release ${release}." >&2
 fi
 
